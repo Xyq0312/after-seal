@@ -91,10 +91,47 @@
   function boot() {
     const params = new URLSearchParams(location.search);
     if (params.has('reset')) {
-      try { localStorage.removeItem('eco.tutorial.v1'); } catch (e) { /* ignore */ }
+      try {
+        localStorage.removeItem('eco.tutorial.v1');
+        localStorage.removeItem('eco.intro.v1');
+      } catch (e) { /* ignore */ }
     }
-    const forceDemo = params.has('demo') || params.has('shot');
-    const forceTut = params.has('tut');
+
+    applyScale();
+    R.init($('scene'));
+    window.addEventListener('resize', () => {
+      applyScale();
+      if (instEl) placeInstrument(instEl);
+      if (state) R.draw(state, 0.016);
+    });
+
+    // 开场：寄生在现有渲染管线上的一层"导演层"，播完才进主界面
+    if (ECO.intro && ECO.intro.shouldPlay()) {
+      document.body.classList.add('intro');
+      try {
+        ECO.intro.play({
+          state: makeEmpty(),
+          onDone: (choice) => {
+            document.body.classList.remove('intro');
+            document.body.classList.add('intro-out');
+            setTimeout(() => document.body.classList.remove('intro-out'), 560);
+            startApp(choice);
+          }
+        });
+        return;
+      } catch (e) {
+        document.body.classList.remove('intro');
+        if (ECO.render.setCamera) ECO.render.setCamera(null);
+      }
+    }
+    startApp();
+  }
+
+  /* 开场之后：原本的启动流程（顺序不变，测试钩子不受影响） */
+  function startApp(choice) {
+    const params = new URLSearchParams(location.search);
+    const forceDemo = params.has('demo') || params.has('shot') || choice === 'demo';
+    const forceTut = params.has('tut') || choice === 'new';
     let seen = false;
     try { seen = localStorage.getItem('eco.tutorial.v1') === '1'; } catch (e) { /* ignore */ }
     const startEmpty = forceTut || (!forceDemo && !seen);
@@ -118,13 +155,6 @@
       engine.logs.unshift({ t: 0, type: 'seed', day: 0, text: '铺下第一层砂，注水。瓶口还开着。' });
     }
 
-    applyScale();
-    R.init($('scene'));
-    window.addEventListener('resize', () => {
-      applyScale();
-      if (instEl) placeInstrument(instEl);
-      if (state) R.draw(state, 0.016);
-    });
     bindUI();
     updateHUD();
     R.draw(state, 0.016);

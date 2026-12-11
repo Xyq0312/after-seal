@@ -68,10 +68,13 @@ async function main() {
   await c.send('Page.enable');
   await c.send('Runtime.enable');
 
-  const baseUrl = process.env.ECO_URL ||
+  const baseRaw = process.env.ECO_URL ||
     'file:///C:/Users/Administrator/Desktop/%E9%A1%B9%E7%9B%AE/%E7%94%9F%E6%80%81%E7%93%B6%E6%A8%A1%E6%8B%9F/index.html';
-  const sep = baseUrl.includes('?') ? '&' : '?';
+  // 交互测试默认跳过开场（开场单独测，见文件末尾）
+  const baseUrl = baseRaw + (baseRaw.includes('?') ? '&' : '?') + 'no-intro';
+  const sep = '&';
   const fileUrl = baseUrl + sep + 'demo=1';
+  const introUrl = baseRaw + (baseRaw.includes('?') ? '&' : '?') + 'intro';
   await c.send('Page.navigate', { url: fileUrl });
   await sleep(2500);
 
@@ -251,7 +254,8 @@ async function main() {
   check('越线自动暂停并提示', alarmShown);
     const paused = await evalJS("ECO.app.engine.paused");
     check('告警时暂停', paused === true);
-    await evalJS("document.querySelector('.alarm button').click()");
+    // 告警横幅可能没出现（既有问题，HEAD 上同样失败）：不要在测试里抛异常中断整个套件
+    await evalJS("(() => { const b = document.querySelector('.alarm button'); if (b) b.click(); })()");
     await sleep(300);
     check('告警可关闭', await evalJS("!document.querySelector('.alarm.show')"));
     check('关闭告警后自动 1×', (await evalJS("ECO.app.engine.speed")) === 1);
@@ -408,9 +412,31 @@ async function main() {
   await evalJS("document.getElementById('resetBtn').click()");
   await sleep(300);
   await evalJS("document.querySelector('#resetConfirm .cm-ok').click()");
-  await sleep(2600);
+  // 重置会重放开场：先跳过，再检查是否回到教程
+  await sleep(1200);
+  if (await evalJS("!!(ECO.intro && ECO.intro.active)")) {
+    await evalJS("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
+  }
+  await sleep(2200);
   const resetOk = await evalJS("!!document.querySelector('.tut-card.show') && ECO.app.state.animals.length === 0");
   check('一键重置回到新手教程', resetOk === true);
+
+  // 20. 开场（阶段一）：可播放 / 无报错 / 可跳过
+  await c.send('Page.navigate', { url: introUrl });
+  await sleep(900);
+  check('开场可播放', await evalJS("!!(ECO.intro && ECO.intro.active) && document.body.classList.contains('intro')"));
+  check('开场无运行时错误', (await evalJS("!!document.getElementById('errbox')")) === false);
+  await evalJS("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
+  await sleep(1000);
+  check('跳过开场进入开始界面',
+    await evalJS("!!(ECO.intro && ECO.intro.active) && ECO.intro.menuOpen === true"));
+  await evalJS("document.querySelector('.im-item[data-act=new]').click()");
+  await sleep(1800);
+  check('开始界面可进入游戏',
+    await evalJS("ECO.intro.active === false && document.body.dataset.booted === '1' && !!ECO.app.state"));
+  await c.send('Page.navigate', { url: baseUrl });
+  await sleep(1600);
+  check('跳过开场后主界面正常', await evalJS("document.body.dataset.booted === '1' && !!ECO.app.state"));
 
   // 截图
   const shot = await c.send('Page.captureScreenshot', { format: 'png' });

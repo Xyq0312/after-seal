@@ -13,6 +13,8 @@
   let cv, ctx, W = 0, H = 0, dpr = 1, scale = 1, ox = 0, oy = 0;
   let bg, bgc, room, roomc, grainPat, time = 0;
   let L = {};
+  // 相机：默认恒等（z=1，焦点居中、无抖动），主界面行为与加入前完全一致
+  const cam = { z: 1, x: DW / 2, y: DH / 2, shakeX: 0, shakeY: 0 };
 const dust = [];
 let droplets = [];
 let rain = [];
@@ -65,6 +67,45 @@ function coneEdgesAt(y) {
       waterY: baseY - bh * 0.795,
       subY: baseY - bh * 0.078,
       lampX: 1168, lampY: 152
+    };
+  }
+
+  /* ---------------- 相机（仅供开场运镜；默认恒等） ---------------- */
+  function setCamera(c) {
+    if (!c) {
+      cam.z = 1; cam.x = DW / 2; cam.y = DH / 2;
+      cam.shakeX = 0; cam.shakeY = 0;
+      return;
+    }
+    cam.z = c.z == null ? 1 : c.z;
+    cam.x = c.x == null ? DW / 2 : c.x;
+    cam.y = c.y == null ? DH / 2 : c.y;
+    cam.shakeX = c.shakeX || 0;
+    cam.shakeY = c.shakeY || 0;
+  }
+
+  // 焦点在设计坐标下的屏幕位置
+  function camFocus() {
+    return { x: ox + cam.x * scale, y: oy + cam.y * scale };
+  }
+
+  // 屏幕坐标（CSS px）→ 显示变换。相机语义 = "看向 (cam.x, cam.y)，把它放在画面中心"
+  function screenTransform() {
+    const f = camFocus();
+    return {
+      a: dpr * cam.z,
+      e: dpr * (W / 2 - cam.z * f.x + cam.shakeX),
+      f: dpr * (H / 2 - cam.z * f.y + cam.shakeY)
+    };
+  }
+
+  // 设计坐标（1600×900）→ 显示变换
+  function designTransform() {
+    const f = camFocus();
+    return {
+      a: dpr * scale * cam.z,
+      e: dpr * (W / 2 - cam.z * f.x + cam.shakeX),
+      f: dpr * (H / 2 - cam.z * f.y + cam.shakeY)
     };
   }
 
@@ -610,11 +651,13 @@ function coneEdgesAt(y) {
     const t = time;
 
     // 房间铺满视口
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scr = screenTransform();
+    ctx.setTransform(scr.a, 0, 0, scr.a, scr.e, scr.f);
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(room, 0, 0, W, H);
     // 回到设计坐标
-    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+    const dev = designTransform();
+    ctx.setTransform(dev.a, 0, 0, dev.a, dev.e, dev.f);
     ctx.drawImage(bg, 0, 0, DW, DH);
     drawRain(dt || 0.016);
 
@@ -622,6 +665,11 @@ function coneEdgesAt(y) {
     drawLightCone(t, state);
     drawDeskGlow(t);
     drawBottleShadow(t, state);
+
+    // 开场专用的中间层（画在瓶之前：人物剪影、墙上的影子等）
+    if (ECO.intro && ECO.intro.beforeBottle) {
+      ECO.intro.beforeBottle(ctx, L, t);
+    }
 
     ctx.save();
     bottlePath(ctx, 0);
@@ -636,13 +684,19 @@ function coneEdgesAt(y) {
     ctx.restore();
 
     drawGlassEdge(t, state);
+    drawBaseContact(t);
     drawCork(t);
     drawDust(t);
     drawCaustics(t, state);
     drawForeground(t);
 
+    // 开场专用：场景画完之后的附加层（桌上道具、气泡等，仍在设计坐标）
+    if (ECO.intro && ECO.intro.afterScene) {
+      ECO.intro.afterScene(ctx, L, t);
+    }
+
     // 后处理回到屏幕坐标，避免在超宽屏上留下设计区边界
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(scr.a, 0, 0, scr.a, scr.e, scr.f);
     drawGrain();
     drawVignette();
     drawLens();
@@ -1056,10 +1110,10 @@ function coneEdgesAt(y) {
     ctx.save();
     bottlePath(ctx, 0);
     ctx.clip();
-    const bg2 = ctx.createLinearGradient(0, baseY - 30, 0, baseY);
+    const bg2 = ctx.createLinearGradient(0, baseY - 26, 0, baseY);
     bg2.addColorStop(0, 'rgba(230,240,235,0.02)');
-    bg2.addColorStop(0.55, 'rgba(230,240,235,0.12)');
-    bg2.addColorStop(1, 'rgba(245,252,248,0.26)');
+    bg2.addColorStop(0.62, 'rgba(230,240,235,0.05)');
+    bg2.addColorStop(1, 'rgba(245,252,248,0.10)');
     ctx.fillStyle = bg2;
     ctx.fillRect(cx - halfW, baseY - 32, bw, 32);
     ctx.restore();
@@ -1117,22 +1171,69 @@ function coneEdgesAt(y) {
   function drawBottleShadow(t, state) {
     const { cx, baseY, bw } = L;
     ctx.save();
-    const refl = ctx.createRadialGradient(cx, baseY + 10, 4, cx, baseY + 10, bw * 0.7);
-    refl.addColorStop(0, 'rgba(70,130,116,0.16)');
+    // 1) 向左拉长的投影（光源在右上）
+    ctx.save();
+    ctx.translate(cx - bw * 0.20, baseY + 14);
+    ctx.scale(1, 0.085);
+    const cast = ctx.createRadialGradient(-bw * 0.05, 0, 6, -bw * 0.05, 0, bw * 0.95);
+    cast.addColorStop(0, 'rgba(0,0,0,0.60)');
+    cast.addColorStop(0.45, 'rgba(0,0,0,0.26)');
+    cast.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cast;
+    ctx.beginPath();
+    ctx.arc(-bw * 0.05, 0, bw * 0.95, 0, 6.28);
+    ctx.fill();
+    ctx.restore();
+
+    // 2) 紧贴瓶底的接触阴影：这是"落地感"的关键
+    ctx.save();
+    ctx.translate(cx, baseY - 1);
+    ctx.scale(1, 0.075);
+    const contact = ctx.createRadialGradient(0, 0, 4, 0, 0, bw * 0.60);
+    contact.addColorStop(0, 'rgba(0,0,0,0.82)');
+    contact.addColorStop(0.45, 'rgba(0,0,0,0.44)');
+    contact.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = contact;
+    ctx.beginPath();
+    ctx.arc(0, 0, bw * 0.60, 0, 6.28);
+    ctx.fill();
+    ctx.restore();
+
+    // 3) 瓶底下方的一条暗压边
+    const ao = ctx.createLinearGradient(0, baseY - 4, 0, baseY + 12);
+    ao.addColorStop(0, 'rgba(0,0,0,0)');
+    ao.addColorStop(0.35, 'rgba(0,0,0,0.34)');
+    ao.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ao;
+    ctx.fillRect(cx - bw * 0.54, baseY - 4, bw * 1.08, 16);
+
+    // 4) 桌面上的微弱反射光（收小一点）
+    const refl = ctx.createRadialGradient(cx, baseY + 8, 4, cx, baseY + 8, bw * 0.55);
+    refl.addColorStop(0, 'rgba(70,130,116,0.13)');
     refl.addColorStop(1, 'rgba(70,130,116,0)');
     ctx.fillStyle = refl;
     ctx.beginPath();
-    ctx.ellipse(cx, baseY + 14, bw * 0.62, 16, 0, 0, 6.28);
+    ctx.ellipse(cx, baseY + 10, bw * 0.48, 11, 0, 0, 6.28);
     ctx.fill();
+    ctx.restore();
+  }
 
-    // 光源在右上，影子向左拉长
-    const g = ctx.createRadialGradient(cx - bw * 0.2, baseY + 20, 6, cx - bw * 0.2, baseY + 20, bw * 1.05);
-    g.addColorStop(0, 'rgba(0,0,0,0.74)');
-    g.addColorStop(0.45, 'rgba(0,0,0,0.34)');
+  // 瓶子画完之后再压一道"接触暗部"，压在瓶底外沿与桌面的交界上
+  function drawBaseContact(t) {
+    const { cx, baseY, bw } = L;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - bw * 0.50, baseY - 12);
+    ctx.lineTo(cx + bw * 0.50, baseY - 12);
+    ctx.lineTo(cx + bw * 0.55, baseY + 10);
+    ctx.lineTo(cx - bw * 0.55, baseY + 10);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, baseY - 14, 0, baseY + 11);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.42, 'rgba(0,0,0,0.22)');
+    g.addColorStop(0.60, 'rgba(0,0,0,0.46)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx - bw * 0.2, baseY + 22, bw * 1.0, 22, 0, 0, 6.28);
     ctx.fill();
     ctx.restore();
   }
@@ -1459,8 +1560,19 @@ function coneEdgesAt(y) {
   ECO.render = {
     init, resize, draw,
     DW, DH,
-    toScreen(x, y) { return { x: ox + x * scale, y: oy + y * scale }; },
-    get view() { return { scale, ox, oy, W, H }; },
+    toScreen(x, y) {
+      return {
+        x: (x - cam.x) * scale * cam.z + W / 2 + cam.shakeX,
+        y: (y - cam.y) * scale * cam.z + H / 2 + cam.shakeY
+      };
+    },
+    setCamera,
+    get view() {
+      return {
+        scale, ox, oy, W, H, dpr,
+        cam: { z: cam.z, x: cam.x, y: cam.y, shakeX: cam.shakeX, shakeY: cam.shakeY }
+      };
+    },
     get layout() { return L; },
     get scale() { return scale; },
     get ctx() { return ctx; }
