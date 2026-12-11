@@ -1,0 +1,14 @@
+# 截图目录：114 MB 的过程截图，可随时重新生成，不纳入版本库
+shots/
+
+# 系统 / 编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# 依赖与临时文件
+node_modules/
+*.log
+*.tmp

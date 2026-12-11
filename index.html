@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>密封之后 · AFTER SEAL</title>
+<link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+<script>
+window.addEventListener('error', function (e) {
+  var d = document.createElement('pre');
+  d.id = 'errbox';
+  d.style.cssText = 'position:fixed;z-index:9999;left:0;top:0;max-width:92vw;color:#ff8a70;background:rgba(0,0,0,.92);font:12px/1.6 monospace;padding:10px;white-space:pre-wrap;border:1px solid #a33';
+  d.textContent = 'ERROR: ' + e.message + '\n' + (e.filename || '') + ':' + (e.lineno || '') + ':' + (e.colno || '');
+  document.body.appendChild(d);
+});
+</script>
+<div id="stage">
+  <canvas id="scene"></canvas>
+</div>
+
+<!-- 顶部左侧：时间与读数 -->
+<header class="hud" id="hud">
+  <div class="brand">
+    <span class="brand-en">AFTER&nbsp;SEAL</span>
+    <span class="brand-cn">密封之后</span>
+  </div>
+  <div class="clock">
+    <span id="dayNum">第 01 天</span>
+    <span class="clock-sep">·</span>
+    <span id="clockTime">06:00</span>
+    <span id="dayPhase" class="phase">黎明</span>
+  </div>
+  <div class="rule"></div>
+  <div class="readouts">
+    <div class="readout"><label>溶氧</label><b id="ro-o2">8.2</b><i>mg/L</i></div>
+    <div class="readout"><label>酸碱</label><b id="ro-ph">7.40</b><i>pH</i></div>
+    <div class="readout"><label>水温</label><b id="ro-temp">23.5</b><i>℃</i></div>
+  </div>
+  <div class="vitals" id="vitals"></div>
+</header>
+
+<!-- 右侧：笔记 / 面板 -->
+<aside class="side" id="side">
+  <button class="side-tab" id="tabNote"><span>笔记</span></button>
+  <button class="side-tab" id="tabData"><span>数据</span></button>
+  <button class="side-tab" id="tabModel"><span>模型</span></button>
+</aside>
+
+<div class="notebook" id="notebook">
+  <div class="nb-ribbon"></div>
+  <div class="nb-head">
+    <span class="nb-title">观察笔记</span>
+    <button class="nb-close" id="nbClose">×</button>
+  </div>
+  <div class="nb-body" id="nbBody"></div>
+</div>
+
+<!-- 底部工具托盘 -->
+<nav class="tools" id="tools">
+  <button class="tool" data-tool="lamp">
+    <svg viewBox="0 0 24 24"><path d="M4 9h9l3-3v12l-3-3H4z"/><path d="M18 8v8"/></svg>
+    <span>台灯</span>
+  </button>
+  <button class="tool" data-tool="heat">
+    <svg viewBox="0 0 24 24"><path d="M12 3v11"/><circle cx="12" cy="17" r="3"/><path d="M12 6h3M12 9h3"/></svg>
+    <span>温度</span>
+  </button>
+  <button class="tool" data-tool="drop">
+    <svg viewBox="0 0 24 24"><path d="M9 3h6v4l-1 2v9a2 2 0 0 1-4 0V9L9 7z"/><path d="M12 14v4"/></svg>
+    <span>滴管</span>
+  </button>
+  <button class="tool" data-tool="tweezer">
+    <svg viewBox="0 0 24 24"><path d="M8 3l4 9 4-9"/><path d="M12 12v9"/></svg>
+    <span>镊子</span>
+  </button>
+  <button class="tool" data-tool="probe">
+    <svg viewBox="0 0 24 24"><path d="M5 3v6a3 3 0 0 0 6 0V3"/><path d="M8 12v9"/><circle cx="17" cy="6" r="3"/></svg>
+    <span>探针</span>
+  </button>
+  <button class="tool" data-tool="lens">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L21 21"/></svg>
+    <span>放大镜</span>
+  </button>
+  <button class="tool" data-tool="env">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg>
+    <span>环境</span>
+  </button>
+</nav>
+
+<!-- 底部时间轴 -->
+<footer class="timeline" id="timeline">
+  <div class="tl-track" id="tlTrack">
+    <div class="tl-fill" id="tlFill"></div>
+    <div class="tl-head" id="tlHead"></div>
+  </div>
+  <div class="tl-speed">
+    <button class="spd" data-speed="0">‖</button>
+    <button class="spd" data-speed="1">1×</button>
+    <button class="spd" data-speed="60">60×</button>
+    <button class="spd" data-speed="600">600×</button>
+    <button class="spd" data-speed="3600">1h/s</button>
+    <button class="spd active" data-speed="21600">1d/s</button>
+  </div>
+</footer>
+
+<!-- 封瓶印章 -->
+<div class="seal-stamp" id="sealStamp">
+  <svg viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="86" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="100" cy="100" r="74" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <text x="100" y="94" text-anchor="middle" font-size="26" class="stamp-cn">密封</text>
+    <text x="100" y="124" text-anchor="middle" font-size="12" class="stamp-sub">SEALED</text>
+  </svg>
+</div>
+
+<button class="seal-btn" id="sealBtn">
+  <span>封口</span>
+  <i>SEAL</i>
+</button>
+
+<button class="sound-btn" id="soundBtn" title="声景">
+  <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+</button>
+
+<script src="src/core/params.js"></script>
+<script src="src/core/chem.js"></script>
+<script src="src/core/state.js"></script>
+<script src="src/core/step.js"></script>
+<script src="src/core/engine.js"></script>
+<script src="src/render/scene.js"></script>
+<script src="src/render/life.js"></script>
+<script src="src/audio/sound.js"></script>
+<script src="src/ui/tutorial.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
