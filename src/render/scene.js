@@ -690,7 +690,7 @@ function coneEdgesAt(y) {
     if (!app || !app.lens) return;
     const p = app.pointer || { x: -999, y: -999 };
     const R = 108 * Math.min(1.55, Math.max(0.85, scale));
-    const Z = 2.2;
+    const Z = app.lensZoom;
     const px = p.x, py = p.y;
     if (!isFinite(px) || !isFinite(py)) return;
 
@@ -734,7 +734,7 @@ function coneEdgesAt(y) {
     ctx.fillStyle = 'rgba(236,210,162,0.8)';
     ctx.font = Math.round(10 * Math.max(0.85, scale)) + 'px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('2.2×', px, py + R + 16);
+    ctx.fillText(Z.toFixed(1)+'×', px, py + R + 16);
     ctx.restore();
   }
 
@@ -893,8 +893,9 @@ function coneEdgesAt(y) {
     ctx.clip();
 
     const g = ctx.createLinearGradient(0, subY, 0, baseY);
-    g.addColorStop(0, 'rgba(90,68,42,0.92)');
-    g.addColorStop(0.3, 'rgba(60,45,28,0.97)');
+    const bed=state?.env.substrate || 0;
+    g.addColorStop(0, ['#82653f','#503525','#657071'][bed]);
+    g.addColorStop(0.3, ['#49351d','#311f19','#393f40'][bed]);
     g.addColorStop(1, 'rgba(22,16,10,1)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -911,9 +912,9 @@ function coneEdgesAt(y) {
     for (let i = 0; i < 130; i++) {
       const x = cx - w / 2 + ((i * 37.7) % w);
       const y = subY + 12 + ((i * 53.1) % (baseY - subY - 14));
-      const r = 0.7 + (i % 4) * 0.65;
+      const r = (0.7 + (i % 4) * 0.65)*[.86,.57,1.78][bed];
       const shade = 48 + (i % 7) * 8;
-      ctx.fillStyle = `rgba(${shade + 26},${shade + 12},${shade - 6},0.5)`;
+      ctx.fillStyle = bed===2?`rgba(${shade+22},${shade+30},${shade+33},.85)`:`rgba(${shade + 26},${shade + 12},${shade - 6},0.5)`;
       ctx.beginPath();
       ctx.ellipse(x, y, r * 1.6, r, 0, 0, 6.28);
       ctx.fill();

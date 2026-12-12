@@ -110,36 +110,19 @@ async function main() {
   const lampVal = await evalJS("document.querySelector('.instrument [data-val]').textContent");
   check('光照面板显示数值', /\d/.test(lampVal), lampVal);
 
-  // 4. 拖动滑块：直接派发 pointer 事件
+  // 原生范围控件；探针读数常驻面板，不再随鼠标覆盖水体。
   const dialOk = await evalJS(`(() => {
     const tr = document.querySelector('.instrument [data-dial]');
-    const r = tr.getBoundingClientRect();
-    const down = new PointerEvent('pointerdown', {clientX:r.left+5, clientY:r.top+6, bubbles:true, pointerId:1});
-    tr.dispatchEvent(down);
-    const up = new PointerEvent('pointerup', {clientX:r.left+5, clientY:r.top+6, bubbles:true, pointerId:1});
-    tr.dispatchEvent(up);
+    tr.value=96;tr.dispatchEvent(new Event('input',{bubbles:true}));
     return ECO.app.state.env.lamp;
   })()`);
-  check('拖动光照滑块改变环境', dialOk > 0.9, String(dialOk));
-
-  // 3b. 探针：读数卡出现 / 切换器械后消失
-  await evalJS("document.querySelector('.tool[data-tool=\"probe\"]').click()");
-  await sleep(160);
-  await evalJS(`(() => {
-    const cv = document.getElementById('scene');
-    const r = cv.getBoundingClientRect();
-    cv.dispatchEvent(new PointerEvent('pointermove', {clientX:r.left + r.width*0.5, clientY:r.top + r.height*0.5, bubbles:true, pointerId:2}));
-  })()`);
-  await sleep(200);
-  const probeShown = await evalJS("(() => { const p = document.querySelector('.probe-card'); return !!p && p.style.display === 'block'; })()");
-  check('探针读数出现', probeShown === true);
-  await evalJS("document.querySelector('.probe-card .probe-x').click()");
-  await sleep(150);
-  check('探针可手动关闭', await evalJS("document.querySelector('.probe-card').style.display === 'none'"));
-  await evalJS("document.querySelector('.tool[data-tool=\"lamp\"]').click()");
-  await sleep(160);
-  const probeHidden = await evalJS("(() => { const p = document.querySelector('.probe-card'); return !!p && p.style.display === 'none'; })()");
-  check('切换器械后探针隐藏', probeHidden === true);
+  check('调节光照滑杆改变环境', dialOk > 0.9, String(dialOk));
+  await evalJS("document.querySelector('.tool[data-tool=probe]').click()");
+  check('探针读数出现',await evalJS(`!!document.querySelector('.instrument[data-instrument=probe] [data-live=ph]').textContent`));
+  await evalJS("document.querySelector('.inst-close').click()");
+  check('探针可手动关闭',await evalJS(`!ECO.app.tool && !document.querySelector('.instrument')`));
+  await evalJS("document.querySelector('.tool[data-tool=lamp]').click()");
+  check('切换器械后探针隐藏',await evalJS(`!document.querySelector('[data-instrument=probe]')`));
 
   // 5. 滴管投放
   await evalJS("document.querySelector('.tool[data-tool=\"drop\"]').click()");
@@ -150,7 +133,8 @@ async function main() {
   const n1 = await evalJS("ECO.app.state.water.nh4");
   check('滴管增加营养盐', n1 > n0, n0.toFixed(3) + ' -> ' + n1.toFixed(3));
 
-  // 6. 病菌投放
+  // 6. 二次确认后执行
+  await evalJS("document.querySelector('.instrument [data-act=path]').click()")
   await evalJS("document.querySelector('.instrument [data-act=path]').click()");
   await sleep(120);
   const env0 = await evalJS("ECO.app.state.disease.vibrio.env");
@@ -402,24 +386,22 @@ async function main() {
   await sleep(200);
   check('浮动曲线可关闭', await evalJS("getComputedStyle(document.querySelector('.float-chart')).display === 'none'"));
 
-  // 19. 一键重置：回到新手教程
-  await evalJS("document.getElementById('resetBtn').click()");
+  // 19. 倒空需要确认，普通重开直接返回菜单。
+  await evalJS("document.getElementById('tabModel').click();document.getElementById('btnReset').click()");
   await sleep(300);
   check('重置需要二次确认', await evalJS("!!document.getElementById('resetConfirm')"));
   await evalJS("document.querySelector('#resetConfirm .cm-cancel').click()");
   await sleep(200);
   check('可取消重置', await evalJS("!document.getElementById('resetConfirm')"));
-  await evalJS("document.getElementById('resetBtn').click()");
+  await evalJS("document.getElementById('btnReset').click()");
   await sleep(300);
   await evalJS("document.querySelector('#resetConfirm .cm-ok').click()");
-  // 重置会重放开场：先跳过，再检查是否回到教程
-  await sleep(1200);
-  if (await evalJS("!!(ECO.intro && ECO.intro.active)")) {
-    await evalJS("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'}))");
-  }
   await sleep(2200);
   const resetOk = await evalJS("!!document.querySelector('.tut-card.show') && ECO.app.state.animals.length === 0");
   check('一键重置回到新手教程', resetOk === true);
+  await evalJS("document.getElementById('resetBtn').click()");
+  await sleep(1200);
+  check('重开直达开始界面',await evalJS('ECO.intro.menuOpen && !document.body.dataset.booted'));
 
   // 20. 开场（阶段一）：可播放 / 无报错 / 可跳过
   await c.send('Page.navigate', { url: introUrl });

@@ -95,12 +95,6 @@ body.quiet > :is(.hud,.tools,.timeline,.side,.seal-btn,.float-chart,.sound-btn,.
 .free-mode .tl-speed button {touch-action:manipulation}
 .free-mode .nb-body .ink-btn {font-size:1em}
 .free-mode .nb-body .ink-btn small {font-size:.88em}
-.free-mode .instrument {width:clamp(220px,21vw,340px);max-width:90vw}
-.free-mode .instrument :is(.dial-hint,.ink-btn,.inst-head b,.hs-top,.species-row .nm) {font-size:max(13px,calc(13px * var(--s)));line-height:1.55}
-.free-mode .instrument :is(small,.hs-top span,.dial-value) {letter-spacing:.02em}
-.free-mode .instrument .inst-close {font-size:22px}
-.free-mode .instrument .mini {min-width:23px;min-height:23px}
-.free-mode .instrument .species-row {grid-template-columns:1fr 30px 26px 26px}
 
 /* 雨夜工作台：留空瓶身上下两侧，所有照料动作在一只托盘内。 */
 .free-mode {--patina:#102a2b;--rim:#c6a87569;--gilt:#f5d599;--mist:#cbded7;--edge:clamp(16px,3.3vw,80px);--rail:clamp(52px,7vh,78px);--key:clamp(54px,4.55vw,86px)}
@@ -222,5 +216,4 @@ body.quiet > :is(.hud,.tools,.timeline,.side,.seal-btn,.float-chart,.sound-btn,.
   #freeView #garden .fv-brush svg {width:1.5em;height:1.5em}
   #freeView h2 {font-size:1.55em}
   #freeView p,.fv-edit {margin:.5em 0}
-  .free-mode .instrument:not(.probe-card) {top:auto!important;left:3vw!important;bottom:calc(var(--rail) + 156px);width:94vw;max-width:none;max-height:37vh}
 }

@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict');
+for(const k of ['params','chem','state','step','engine']) require('../src/core/'+k+'.js');
+const S=ECO.state;
+function single(change) {
+  const s=S.createState(42); S.addAnimal(s,'fish',1);
+  s.animals[0].nickname='小满';change(s,s.animals[0]);
+  ECO.sim.step(s,60);return s;
+}
+const low=single((s,a)=>{s.water.o2=.2;a.health=.001;});
+assert.equal(low.stats.deaths,1);
+assert.equal(low.autopsies?.length,1,'死亡时应保存独立的个体记录');
+require('../src/ui/report.js');
+const R=ECO.report;
+const record=low.autopsies[0];
+assert.equal(record.nickname,'小满');assert.equal(record.t,60);
+assert.equal(R.primary(record),'oxygen');
+low.water.o2=9;assert.ok(record.o2<1);assert.ok(low.incidents[0].o2<3);
+assert.equal(R.primary(single((s,a)=>{a.age=2000;}).autopsies[0]),'age');
+assert.equal(R.primary(single((s,a)=>{a.health=.0001;a.energy=0;}).autopsies[0]),'food');
+assert.equal(R.primary(single((s,a)=>{a.health=.0001;s.water.temp=39;}).autopsies[0]),'temperature');
+const alert=single(s=>{s.water.o2=2;});
+assert.equal(alert.stats.deaths,0);assert.equal(R.analyze(alert).cause,'oxygen');
+const old=S.createState();old.stats.deaths=1;
+assert.equal(R.analyze(old).cause,'unknown');
+const removed=S.createState();S.addAnimal(removed,'snail',1);S.removeAnimal(removed,removed.animals[0].uid);ECO.sim.step(removed,60);
+assert.equal(R.analyze(removed).cause,'stable');assert.equal(removed.stats.deaths,0);
+const copy=S.cloneState(low);copy.autopsies[0].loss.oxygen=0;assert.ok(record.loss.oxygen>0);
+console.log('报告通过：死亡快照、应激区分、历史隔离、告警无死亡、旧档及手动移出');
+const e=ECO.engine.create(low);
+e.hist=[{t:0,o2:7.4,nh3:0,ph:7}];
+const html=R.page(e,low);
+assert.ok(html.includes('失稳时间线') && html.includes('7.40 mg/L') && html.includes('小满') && html.includes('缺氧'));
+assert.ok(!R.page(e,removed).includes('小满'));
+const bad=single((s,a)=>{s.water.nh4=50;a.health=.0001;});
+assert.equal(R.primary(bad.autopsies[0]),'ammonia');
+assert.equal(R.primary({predator:'fish',loss:{food:5}}),'predation');
+console.log('时间线与额外死因通过');

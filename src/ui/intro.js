@@ -5,7 +5,7 @@
   const query = new URLSearchParams(location.search);
   const freeze = query.get('intro') ? Math.max(0, Number(query.get('intro')) || 0) : null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const end = 9.75, strike = 3.85, version = '3';
+  const end = 9.75, strike = 3.85;
   const {sin, cos, PI} = Math;
   const mix = (a,b,k) => a+(b-a)*k;
   const ease = (x,a,b) => {
@@ -494,15 +494,12 @@
     root.removeEventListener('pointermove',parallax);
     menu.remove(); hint.remove(); document.body.classList.remove('intro-menu-open');
     menu=hint=sky=room=null;
-    try { localStorage.setItem('eco.intro.v1',version); } catch {}
     done(choice);
   }
   function play(opts) {
     c=document.getElementById('scene').getContext('2d'); done=opts.onDone;
     active=true; makeMenu();
-    let seen=false;
-    try { seen=localStorage.getItem('eco.intro.v1')===version; } catch {}
-    t=freeze??((seen||reduced)&&!query.has('intro')?end:0);
+    t=freeze??(opts.menuOnly?end:0);
     hint.hidden=freeze!==null;
     room=new Image(); sky=new Image();
     room.src='src/assets/rainfall.webp'; sky.src='src/assets/stardust.webp';

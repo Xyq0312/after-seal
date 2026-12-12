@@ -141,6 +141,7 @@
           case 'volume': s.env.volume = Math.max(1, Math.min(10, v)); break;
           case 'kh': s.env.kh = Math.max(0, Math.min(12, v)); break;
           case 'salinity': s.env.salinity = Math.max(0, Math.min(35, v)); break;
+          case 'substrate': s.env.substrate = Math.max(0,Math.min(2,Math.round(v))); break;
           case 'stir': s.env.stir = 1; note = '搅动水体'; break;
         }
         break;
@@ -148,6 +149,16 @@
       case 'flora': {
         S.addFlora(s, act.id, act.amount);
         note = '放入 ' + (SPECIES[act.id] ? SPECIES[act.id].name : act.id);
+        break;
+      }
+      case 'prune': {
+        const left=(s.flora[act.id]||0)-act.amount;
+        if(left>1e-8) s.flora[act.id]=left;
+        else {
+          delete s.flora[act.id];
+          if(s.scape) s.scape=s.scape.filter(p=>p.id!==act.id);
+        }
+        note='移出 '+SPECIES[act.id].name;
         break;
       }
       case 'animal': {

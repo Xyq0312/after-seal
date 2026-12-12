@@ -1,0 +1,56 @@
+/* 左页记水情，右页读证据。共用挑战与自由模式的版式。 */
+.research-pages button[data-page=report] {color:#893e27;font-weight:600}
+#settlement {
+  position:fixed; inset:0; margin:auto; width:min(920px,94vw); height:fit-content; max-height:90vh;
+  padding:0; border:1px solid #bdaa7a; border-radius:11px; overflow:hidden;
+  display:flex; flex-direction:column; pointer-events:auto; background:#eee4ce; color:#322d22;
+  box-shadow:0 24px 80px #030e11aa; font:clamp(14px,1vw,17px)/1.65 'Microsoft YaHei',sans-serif;
+  user-select:text; cursor:auto;
+}
+#settlement::backdrop {background:#061316b8}
+#tides:has(#settlement) {background:#031413aa;pointer-events:auto}
+#settlement .rp-sheet {display:grid;grid-template-columns:39% minmax(0,1fr);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#998464 #dfd4bb}
+.rp-cover,.rp-record {padding:clamp(21px,2.6vw,40px);min-width:0}
+.rp-cover {background:linear-gradient(145deg,#1e403d,#0c2326 70%);color:#dce6d2}
+.rp-record {background:linear-gradient(110deg,#fbf5e5,#e9ddc3);max-height:72vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#ac9768 transparent}
+#settlement small {letter-spacing:.09em;font:normal .88em var(--serif)}
+#settlement h2 {font:normal 2.45em/1.25 var(--hand);letter-spacing:.045em;color:#ffe2aa;margin:.35em 0}
+#settlement .rp-record h2 {font-size:1.5em;color:#943f25;letter-spacing:0}
+#settlement .rp-record h2.rp-ok {color:#215f54}
+#settlement h3 {margin:1.55em 0 .6em;font:600 1em var(--serif);letter-spacing:.1em;color:inherit;border-bottom:1px solid #8b774f55;padding-bottom:.55em}
+#settlement h3:first-child {margin-top:0}
+#settlement p {color:inherit;margin:.6em 0;line-height:1.75;font-size:.96em}
+#settlement .rp-tip {color:#29574b;background:#4c8b7812;padding:.72em .92em}
+#settlement .rp-cover p {color:#c2d8d0}
+.rp-counts,.rp-measures {display:grid;grid-template-columns:repeat(3,1fr);gap:.55em;margin:1.15em 0}
+.rp-counts dd {font:2.22em var(--latin);color:#a7e4ce}
+.rp-counts dt,.rp-measures dt {font-size:.86em;opacity:.86}
+.rp-cover svg {width:100%;display:block;overflow:visible}
+.rp-times {display:flex;justify-content:space-between;gap:.5em;font-size:.8em;color:#c7d4c8;flex-wrap:wrap}
+#settlement details {border-bottom:1px solid #90744e55;padding:.55em 0}
+#settlement summary {cursor:pointer;padding:.25em 0;overflow-wrap:anywhere;color:#443822}
+#settlement summary b {display:inline-block;font:600 .93em var(--serif);color:#8e452a;margin-left:1em}
+#settlement summary:hover {color:#1c675c}
+.rp-measures {grid-template-columns:1fr 1fr;background:#ffffff57;padding:.65em .9em;margin:.55em 0}
+.rp-measures dd {font:1.12em var(--latin);color:#175349}
+.rp-line time {font-size:.88em;color:#7c5e33;margin-right:1em}
+.rp-history {list-style:none;padding-left:.3em;margin:1em 0 .6em}
+.rp-history li {padding:0 0 .85em 1.2em;position:relative;overflow-wrap:anywhere}
+.rp-history li:not(:last-child)::before {content:'';position:absolute;left:3px;top:.62em;height:100%;width:1px;background:#bda77c}
+.rp-history li::after {content:'';position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:#326859}
+.rp-history time {display:block;font-size:.85em;color:#71522d}
+#settlement footer {display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:12px 22px;border-top:1px solid #96805155}
+#settlement footer button {border:1px solid #275047;background:#204d45;color:#fff1d2;padding:.7em 1.34em;border-radius:6px;font:inherit;cursor:pointer;width:auto;margin:0;line-height:1.45}
+#settlement footer [data-do=free] {background:none;color:#285149}
+#settlement footer button:hover {background:#35685c;color:white}
+@media(max-width:730px) {
+  #settlement {max-height:93dvh}
+  #settlement .rp-sheet {display:block}
+  .rp-cover,.rp-record {padding:20px}
+  .rp-record {max-height:none;overflow:visible}
+  #settlement h2 {font-size:2em}
+  .rp-cover svg {max-height:100px}
+  #settlement footer {padding:10px;gap:5px}
+  #settlement footer button {padding:.62em .7em;font-size:13px}
+  .free-mode .research-pages button {font-size:12px}
+}

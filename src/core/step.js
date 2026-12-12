@@ -62,6 +62,23 @@
     }
   }
 
+  // 只记模型实际扣除的健康项，不从结算时的水质反推个体死因。
+  function stress(a,key,loss) {
+    if(!(loss>0)) return;
+    a.loss ||= {};
+    a.loss[key]=(a.loss[key]||0)+loss;
+  }
+  function obituary(s,a,water,predator) {
+    const sp=SPECIES[a.sp];
+    s.stats.deaths++;
+    if(s.stats.firstDeathDay==null) s.stats.firstDeathDay=s.t/86400;
+    s._lastDeath={sp:sp.name,day:s.t/86400};
+    const deaths=s.autopsies ||= [];
+    deaths.push({t:s.t,uid:a.uid,sp:a.sp,nickname:a.nickname,age:a.age,energy:a.energy,
+      ...water,loss:{...a.loss},predator,aged:a.age>sp.lifespan && a.health>0});
+    if(deaths.length>24) deaths.shift();
+  }
+
   /* ---------------- 主步进 ---------------- */
   function step(s, dt) {
     dt = dt || CONST.DT;
@@ -72,6 +89,7 @@
     const snap = tag => { if (A) A.push([tag, ECO.state.totalNitrogen(s)]); };
     snap('start');
 
+    s.startedAt ??= s.t;
     s.t += dt;
 
     /* ========== 1. 光 ========== */
@@ -276,15 +294,20 @@
 
       /* 6.4 健康：急性应激（缺氧/氨/温度）与慢性饥饿分开 */
       let acute = 0, chronic = 0;
-      if (o2 < sp.o2Min) acute += (sp.o2Min - o2) / sp.o2Min * 1.1;
-      if (nh3 > sp.nh3Max) acute += (nh3 - sp.nh3Max) / sp.nh3Max * 0.9;
-      if (temp < sp.temp[0]) acute += (sp.temp[0] - temp) * 0.06;
-      if (temp > sp.temp[1]) acute += (temp - sp.temp[1]) * 0.06;
+      const oxygen=o2<sp.o2Min?(sp.o2Min-o2)/sp.o2Min*1.1:0;
+      const ammonia=nh3>sp.nh3Max?(nh3-sp.nh3Max)/sp.nh3Max*.9:0;
+      const temperature=Math.max(0,sp.temp[0]-temp,temp-sp.temp[1])*.06;
+      acute=oxygen+ammonia+temperature;
       acute += hypoxia * 0.8;
       if (a.energy < 0.2) chronic += (0.2 - a.energy) * 1.2 * (sp.starve || 1);
+      stress(a,'oxygen',(oxygen+hypoxia*.8)*18*h);
+      stress(a,'ammonia',ammonia*18*h);
+      stress(a,'temperature',temperature*18*h);
+      stress(a,'food',chronic*.35*h);
       a.health -= (acute * 18 + chronic * 0.35) * h;
       if (acute < 0.01 && chronic < 0.01 && a.energy > 0.55) a.health += 0.55 * h;
       a.health = ch.clamp(a.health, 0, 100);
+      if(a.health===100 && a.loss) delete a.loss;
 
       /* 6.5 繁殖：母体碳拨给幼体 */
       const babyCarb = sp.mass * 0.35 * 90;
@@ -306,12 +329,9 @@
     }
 
     for (const a of dead) {
-      const sp = SPECIES[a.sp];
       addDetritus(s, a.carb / V);
       s.animals.splice(s.animals.indexOf(a), 1);
-      s.stats.deaths++;
-      if (s.stats.firstDeathDay == null) s.stats.firstDeathDay = s.t / 86400;
-      s._lastDeath = { sp: sp.name, day: s.t / 86400 };
+      obituary(s,a,{o2,nh3,temp,ph:s.water.ph});
     }
     snap('animals');
 
@@ -324,6 +344,7 @@
         const prey = shrimpList.splice(Math.floor(ch.nextRandom(s) * shrimpList.length), 1)[0];
         const idx = s.animals.indexOf(prey);
         if (idx >= 0) {
+          obituary(s,prey,{o2,nh3,temp,ph:s.water.ph},a.sp);
           s.animals.splice(idx, 1);
           a.carb += prey.carb * 0.6;
           a.mass = a.carb / 90;
@@ -338,6 +359,7 @@
     snap('disease');
 
     /* ========== 9. 分解与细菌 ========== */
+    const afterAnimals=s.water.o2;
     const det = s.pools.detritus;
     if (det > EPS) {
       const fO2 = s.water.o2 / (s.water.o2 + 1.0);
@@ -361,6 +383,7 @@
     }
 
     /* 硝化：NH4 -> NO2 -> NO3 */
+    const afterDecay=s.water.o2;
     const fO2n = s.water.o2 / (s.water.o2 + 1.5);
     const qn = q10temp(temp);
     const yN = 0.10;
@@ -394,6 +417,7 @@
     snap('decomp');
 
     /* ========== 10. 气体交换 ========== */
+    const beforeGas=s.water.o2;
     const kla = (1 - s.env.lid) * CONST.KLA_OPEN + s.env.lid * CONST.KLA_SEALED;
     const sat = ch.o2sat(s.water.temp, s.env.salinity);
     const gasDelta = (sat - s.water.o2) * kla * h;
@@ -443,12 +467,22 @@
       if (SPECIES[id] && SPECIES[id].toxic) toxin += s.flora[id] * SPECIES[id].toxic;
     }
     if (toxin > 0.004) {
-      for (const a of s.animals) if (SUSCEPT[a.sp] != null) a.health -= toxin * 6 * h;
+      for (const a of s.animals) if (SUSCEPT[a.sp] != null) {
+        stress(a,'toxin',toxin*6*h);
+        a.health -= toxin * 6 * h;
+      }
     }
 
     /* ========== 12. 事件与统计 ========== */
     updateFlags(s, algaeC, nh3);
     checkAlarms(s, nh3);
+    if(s.alarmHit?.t===s.t) {
+      const events=s.incidents ||= [];
+      events.push({t:s.t,id:s.alarmHit.id,value:s.alarmHit.value,limit:s.alarmHit.limit,
+        o2:s.water.o2,ph:s.water.ph,lid:s.env.lid,light:s.env.lamp*day,
+        photo:photoO2,resp:respO2,animal:o2-afterAnimals,decay:afterAnimals-afterDecay,nitrify:afterDecay-beforeGas});
+      if(events.length>16) events.shift();
+    }
     s.stats.minO2 = Math.min(s.stats.minO2, s.water.o2);
     sanitize(s);
   }
@@ -516,6 +550,7 @@
         if (P.target !== 'all' && a.sp !== P.target) continue;
         const sus = SUSCEPT[a.sp] || 0.2;
         if (a.infected[pid]) {
+          stress(a,'illness',P.vir*100*h*.6);
           a.health -= P.vir * 100 * h * 0.6;
           if (ch.nextRandom(s) < P.recover * h) delete a.infected[pid];
         } else {

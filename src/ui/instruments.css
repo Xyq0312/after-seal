@@ -1,0 +1,131 @@
+/* 夜间观察台。标题固定，长列表只在抽屉内部滚动。 */
+.instrument {
+  --gold:#f3cf91;--sea:#a2dcc9;--text:#f0ecdc;--muted:#afc6be;--line:#aed1be2b;
+  position:fixed; z-index:24; right:clamp(16px,3.3vw,80px); top:47%; transform:translateY(-50%);
+  width:clamp(290px,24vw,424px); max-width:94vw; max-height:69vh;
+  display:flex;flex-direction:column; overflow:hidden; color:var(--text);
+  font:clamp(14px,.99vw,18px)/1.5 'Microsoft YaHei',sans-serif; font-variant-numeric:tabular-nums;
+  border:1px solid #bcaf8163; border-radius:14px;
+  background:radial-gradient(130% 92% at 90% 0%,#29494294,transparent 78%),linear-gradient(155deg,#142c2cfa,#091b1dfa);
+  box-shadow:0 18px 55px #0007,inset 0 1px #fff1ac14;
+  animation:tray-in .17s ease-out;
+}
+@keyframes tray-in {from {opacity:.1;translate:8px 0}}
+.instrument button {font:inherit;cursor:pointer;color:inherit;background:none;border:none;min-height:34px;transition:background-color .15s,color .15s}
+.instrument button:focus-visible,.instrument input:focus-visible {outline:2px solid var(--sea);outline-offset:1px}
+.instrument button:disabled {opacity:.45;cursor:default}
+.instrument .inst-head {display:flex;align-items:center;gap:.72em;padding:1.08em 1.25em .87em;border-bottom:1px solid var(--line)}
+.inst-head h2 {font:normal 1.52em/1.25 var(--hand);letter-spacing:.06em;color:#fff0d0}
+.inst-head svg {width:1.48em;height:1.48em;stroke:var(--gold);fill:none;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.instrument .inst-close {margin-left:auto;width:35px;height:35px;font:25px/1 var(--latin);color:#cedecc;border-radius:50%}
+.instrument .inst-close:hover {background:#c7ebd91c;color:white}
+.ins-body {padding:1.1em 1.4em 1.38em;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#73928a transparent;scrollbar-width:thin}
+.ins-body p {font-size:.91em;line-height:1.75;color:var(--muted);margin:1em 0 0;text-wrap:pretty}
+.ins-body h3,.ins-sub {margin:1.15em 0 .45em;font:normal .94em var(--serif);letter-spacing:.13em;color:var(--gold)}
+.ins-body h3:first-child {margin-top:0}
+.ins-meter {display:flex;gap:.6em;align-items:center;justify-content:space-between;margin-bottom:.46em;min-height:5em}
+.ins-meter span {font-size:.92em;color:var(--muted)}
+.ins-meter strong {font:normal 2.7em/1.2 var(--latin);letter-spacing:-.02em;white-space:nowrap;color:var(--gold)}
+.instrument[data-instrument=heat] strong {font-family:var(--serif);font-size:2.15em}
+.ins-meter i {font:normal 1em var(--latin);margin-left:.45em;color:var(--gold)}
+.ins-art {width:40%;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.45;color:var(--gold);overflow:visible}
+.ins-art.signal {color:var(--sea);stroke-width:2}
+.ins-art.signal path {opacity:.35;stroke-width:1}
+.ins-readings {display:grid;grid-template-columns:1fr 1fr;gap:1em;margin:1.1em 0 .3em;padding-top:.95em;border-top:1px solid var(--line)}
+.ins-readings:first-child {margin:0 0 1em;padding:0;border:0}
+.ins-readings span {display:block;color:var(--muted);font-size:.88em}
+.ins-readings b {font:normal 1.26em/1.6 var(--latin);color:var(--sea);overflow-wrap:anywhere}
+.ins-options {display:flex;gap:.38em;margin:.34em 0}
+.ins-options button,.ins-species button {flex:1;min-width:0;padding:.56em .12em;border-radius:6px;background:#98c8b60d;border:1px solid var(--line);color:#d2e4dc;font-size:.95em}
+.ins-options button:hover,.ins-species button:enabled:hover {background:#bedaca1c;color:white}
+.ins-options button[aria-pressed=true] {background:#dbb57420;color:var(--gold);border-color:#dcbb7ac4}
+.instrument .ins-action {width:100%;margin-top:1.05em;padding:.7em .3em;background:#eaca90;color:#1d251c;border-radius:6px;font-weight:600}
+.instrument .ins-action:enabled:hover {background:#f4dba4}
+.instrument input[type=range] {display:block;margin:0;cursor:pointer;width:100%;height:32px;accent-color:var(--gold);background:transparent;touch-action:pan-y;appearance:none}
+.instrument input[type=range]::-webkit-slider-runnable-track {height:4px;border-radius:5px;background:linear-gradient(to right,#e5c285 var(--fill),#49615a var(--fill))}
+.instrument input[type=range]::-webkit-slider-thumb {appearance:none;width:17px;height:17px;margin-top:-6.5px;background:#ffe0a3;box-shadow:0 2px 6px #0008;border:3px solid #856334;border-radius:50%}
+.instrument input[type=range]::-moz-range-track {background:#49615a;height:4px}
+.instrument input[type=range]::-moz-range-progress {background:var(--gold);height:4px}
+.ins-scale {display:flex;justify-content:space-between;font:13px var(--latin);color:var(--muted);margin:-.1em 0 1em}
+.ins-slider {display:grid;grid-template-columns:1fr auto;align-items:baseline;margin:0 0 .55em}
+.ins-slider:last-of-type {margin:0}
+.ins-slider input {grid-column:1/-1}
+.ins-slider output {font:1.16em var(--latin);color:var(--gold)}
+.ins-sub {margin-top:.65em}
+.ins-body .ins-dose {display:flex;justify-content:space-between;align-items:center;gap:.8em;width:100%;padding:.88em .1em;text-align:left;border-top:1px solid var(--line)}
+.ins-dose span {flex:1}
+.ins-dose small,.ins-species small {display:block;color:var(--muted);font-size:.86em;line-height:1.45;margin-top:.16em}
+.ins-dose em {font:normal .94em 'Microsoft YaHei',sans-serif;color:var(--sea);padding:.55em .78em;border-radius:5px;background:#83d9b91a}
+.ins-dose.warn em {color:#ffc19e;background:#db85541c}
+.ins-dose:hover em {background:#deca9430}
+.ins-species {display:grid;grid-template-columns:1fr 34px minmax(42px,auto) 34px;align-items:center;gap:.18em;padding:.58em 0;border-bottom:1px solid var(--line)}
+.ins-species button {font:20px/1 var(--latin);padding:0;height:34px}
+.ins-species output {text-align:center;font:1.12em var(--latin);color:var(--sea)}
+.ins-species small {font:12px/1.45 'Microsoft YaHei',sans-serif}
+@media(max-width:1000px) and (orientation:landscape) {
+ .instrument {right:1.6vw;width:30vw;min-width:231px;font-size:13px}
+ .ins-body {padding:1em}
+ .ins-art {width:33%}
+ .ins-species {grid-template-columns:minmax(66px,1fr) 31px 36px 31px}
+}
+@media(max-aspect-ratio:93/100) {
+ .instrument {top:auto;bottom:calc(var(--rail,38px) + 82px);transform:none;right:3vw;width:94vw;max-height:39vh;font-size:14px}
+ .instrument .inst-head {padding:.48em 1em}
+ .inst-head h2 {font-size:1.35em}
+ .ins-body {padding:.7em 1.1em 1em}
+ .ins-meter {min-height:3.8em;margin-bottom:0}
+ .ins-meter strong {font-size:2.2em}
+ .ins-art {max-height:52px}
+ .ins-readings {margin-top:.55em;padding-top:.56em;gap:.45em}
+ .ins-readings>div {display:flex;flex-wrap:wrap;align-items:center;gap:.5em}
+ .ins-readings b {font-size:1.05em}
+ .ins-scale {display:none}
+ .ins-body p,.instrument .ins-action {margin-top:.6em}
+ .ins-slider {margin-bottom:.3em}
+ .using-instrument.free-mode :is(.fv-zoom,.sound-btn,.chart-btn,.hud) {display:none}
+}
+@media(prefers-reduced-motion:reduce) {.instrument{animation:none}}
+/* 居民与布景延续同一套墨绿、暖金、薄荷色标记。 */
+#freeView :is(#resident,#garden) {font-size:clamp(14px,.99vw,18px);background:radial-gradient(130% 92% at 90% 0%,#29494294,transparent 78%),linear-gradient(155deg,#142c2cfa,#091b1dfa);border-radius:14px;scrollbar-width:thin;overscroll-behavior:contain}
+#freeView :is(#resident,#garden) h2 {font-size:1.6em;padding-bottom:.65em;border-bottom:1px solid #aed1be2b;margin-bottom:.65em}
+#freeView #resident {right:var(--edge);width:clamp(290px,24vw,424px);top:47%;padding:1.25em 1.4em;max-height:69vh}
+#freeView #resident [data-watch=close] {position:static;padding:0;width:34px;height:34px;color:#cedecc;font:25px var(--latin)}
+#freeView .fv-names {margin:.6em 0 .2em}
+#freeView .fv-names strong {font:1.36em var(--serif);color:#f7db9f}
+#freeView .fv-names button {border:1px solid #aed1be2b;border-radius:50%;width:34px;height:34px;font:24px/1 var(--latin);padding:0}
+#freeView .fv-bio {text-align:center;margin:.5em 0 1.3em;color:#b7ccc4}
+.fv-vital label {display:grid;grid-template-columns:auto 1fr 4.6em;gap:.8em;align-items:center;margin:.75em 0;color:#c4d6ce;font-size:.94em}
+.fv-vital output {text-align:right;color:#fff0d3;font:1.08em var(--latin)}
+.fv-vital meter {appearance:none;width:100%;height:6px;overflow:hidden;background:#38514b;border-radius:4px;--bar:#8bd4ba}
+.fv-vital label+label meter {--bar:#e4bd79}
+.fv-vital label meter.low {--bar:#ed9b73}
+.fv-vital meter::-webkit-meter-bar {background:none;border:none}
+.fv-vital meter::-webkit-meter-optimum-value {background:var(--bar)}
+.fv-vital meter::-moz-meter-bar {background:var(--bar)}
+#freeView .fv-status {padding:.6em 0 .8em;border-bottom:1px solid #aed1be2b}
+#freeView .fv-name input {border-radius:6px}
+#freeView [data-watch=name] {color:var(--gilt)}
+#freeView [data-watch=follow],#freeView #garden [data-edit=apply] {border-radius:6px;padding:.78em;font-weight:600}
+#freeView #garden .fv-brush {gap:6px}
+#freeView #garden .fv-brush button {border-radius:8px;padding:.8em 0;background:#afcaba09;border-color:#aed1be29}
+#freeView #garden .fv-brush button:hover {background:#adc8ac19}
+#freeView #garden .fv-brush button[aria-pressed=true] {background:#dbb57420;border-color:#dcbb7ac4}
+#freeView #garden [data-edit=empty],#freeView #garden [data-edit=remove],#freeView #garden [data-edit=clearAll] {color:#f8b99e}
+#freeView #garden .fv-edit {margin:.9em 0 0}
+#freeView #garden .fv-edit:first-of-type {font-size:.94em}
+#freeView #garden .fv-confirm {padding:.1em .9em .7em;background:#562a243b}
+#freeView #garden .fv-confirm p {color:#f4cfad}
+#freeView #garden .fv-confirm button {border:1px solid #f4cfad40;margin-right:.6em}
+#freeView .fv-part b {font-weight:400;color:#efc783}
+.free-mode .toast {font:14px/1.5 'Microsoft YaHei',sans-serif;letter-spacing:.02em;max-width:92vw;white-space:normal;text-align:center;background:#0c2121f5;border-radius:7px;padding:.65em 1em;bottom:calc(var(--rail) + 105px)}
+.free-mode .alarm {align-items:center;padding:.9em 1.1em;border-radius:8px;max-width:95vw;width:max-content;border:1px solid #cf9270;background:#432b22f5;box-shadow:0 8px 24px #05090866}
+.free-mode .alarm .a-t,.free-mode .alarm button {font:14px/1.6 'Microsoft YaHei',sans-serif;letter-spacing:.01em}
+.free-mode .alarm button {border-radius:5px;padding:.45em .7em;white-space:nowrap}
+@media(max-aspect-ratio:93/100) {
+ #freeView #resident,#freeView #garden {top:auto;right:0;bottom:0;width:100%;padding:1em;max-height:48vh;border-radius:14px 14px 0 0}
+ #freeView #resident h2,#freeView #garden h2 {font-size:1.4em;margin-bottom:.32em;padding-bottom:.38em}
+ #freeView #garden .fv-brush button {padding:.5em .12em}
+ #freeView #resident .fv-bio,#freeView #resident .fv-status {margin:.3em 0;padding:.2em 0}
+ #freeView #resident .fv-vital label {margin:.46em 0}
+ .free-mode .toast {bottom:auto;top:14vh;font-size:13px;width:max-content}
+}

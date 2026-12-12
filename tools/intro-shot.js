@@ -14,7 +14,7 @@ const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9400 + Math.floor(Math.random() * 40);
 const PROFILE = path.join(os.tmpdir(), 'eco-intro-' + Date.now());
 const ROOT = path.join(__dirname, '..');
-const INDEX = encodeURI('file:///' + path.join(ROOT, process.env.ECO_INDEX || (process.argv.some(a=>['--check','--free','--camera'].includes(a)) ? 'dist/index.html' : 'index.html')).replace(/\\/g, '/'));
+const INDEX = encodeURI('file:///' + path.join(ROOT, process.env.ECO_INDEX || (process.argv.some(a=>a.startsWith('--')) ? 'dist/index.html' : 'index.html')).replace(/\\/g, '/'));
 const SHOTS = path.join(ROOT, 'shots');
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -88,6 +88,165 @@ async function main() {
     return r.result.value;
   };
 
+  if(frames[0]==='--restart') {
+    const assert=require('node:assert/strict');
+    const click=sel=>evalJS(`document.querySelector('${sel}').click()`);
+    const skip=()=>evalJS(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))`);
+    const restart=async()=>{
+      const p=await evalJS(`(()=>{const el=document.getElementById('resetBtn'),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return el.contains(document.elementFromPoint(x,y))?{x,y}:null;})()`);
+      assert.ok(p,'重开按钮必须可见可点');
+      for(const type of ['mousePressed','mouseReleased']) await c.send('Input.dispatchMouseEvent',{type,...p,button:'left',clickCount:1});
+      await sleep(950);
+      assert.ok(await evalJS(`ECO.intro.menuOpen && !document.body.dataset.booted && !location.hash && !document.querySelector('#errbox')`),'重开应直接回到菜单并消耗一次性标记');
+    };
+    try {
+      await c.send('Page.navigate',{url:INDEX}); await sleep(750);
+      await evalJS(`localStorage.setItem('eco.intro.v1','3')`);
+      await c.send('Page.reload');await sleep(750);
+      assert.ok(await evalJS('ECO.intro.active && !ECO.intro.menuOpen && ECO.intro.t>0'),'看过开场后仍应播放');
+      await skip();await click('[data-act=free]');await sleep(650);
+      await click('[data-view=save]');const saved=await evalJS(`localStorage.getItem('eco.free.v1')`);assert.ok(saved);
+      await restart();assert.equal(await evalJS(`localStorage.getItem('eco.free.v1')`),saved);
+      for(const act of ['new','tutorial','demo','resume']) {
+        await click(`[data-act=${act}]`);await sleep(650);await restart();
+      }
+      await c.send('Page.reload');await sleep(850);
+      assert.ok(await evalJS('ECO.intro.active && !ECO.intro.menuOpen && ECO.intro.t>0'));
+      console.log('重复播放、跳过、所有入口重开、保留存档通过',VW,VH);
+    } finally {c.close();proc.kill();}
+    return;
+  }
+  if(frames[0]==='--report') {
+    const assert=require('node:assert/strict');
+    const click=sel=>evalJS(`document.querySelector('${sel}').click()`);
+    try {
+      await c.send('Page.navigate',{url:INDEX+'?intro=16'});await sleep(850);
+      await click('[data-act=free]');await sleep(500);
+      await evalJS(`(()=>{const s=ECO.app.state; s.animals.forEach(a=>{a.nickname='<小满>';a.age=3000;});ECO.engine.advance(ECO.app.engine,60)})()`);
+      await sleep(350);
+      assert.ok(await evalJS(`!document.querySelector('#settlement') && !ECO.app.engine.paused && !ECO.app.state.animals.length`));
+      await click('[data-mode=study]');
+      assert.ok(await evalJS(`!!document.querySelector('[data-page=report]')`),'研究页应有手动结算入口');
+      await click('[data-page=report]');
+      assert.ok(await evalJS(`document.querySelectorAll('#settlement details').length===4 && document.querySelector('#settlement').textContent.includes('<小满>') && ECO.app.engine.paused`));
+      await click('#settlement summary');
+      assert.ok(await evalJS(`!!document.querySelector('#settlement details[open] .rp-measures') && document.querySelector('#settlement').scrollWidth<=innerWidth`));
+      await click('#settlement button');await sleep(200);
+      assert.ok(await evalJS(`!document.querySelector('#settlement') && !ECO.app.engine.paused && !document.querySelector('#errbox')`));
+      await c.send('Page.reload');await sleep(850);await click('[data-act=new]');await click('[data-plan=grove]');
+      await evalJS('ECO.app.state.water.o2=2.9');await click('[data-do=start]');await sleep(650);
+      assert.ok(await evalJS(`document.querySelector('#settlement')?.textContent.includes('缺氧') && !document.querySelector('#settlement details')`));
+      await click('[data-do=retry]');assert.ok(await evalJS(`!document.querySelector('#settlement') && !document.querySelector('#errbox')`));
+      console.log('手动结算、无自动弹窗、个体明细、挑战告警与重试通过',VW,VH);
+    } finally { c.close();proc.kill(); }
+    return;
+  }
+  if(frames[0]==='--charts') {
+    const assert=require('node:assert/strict');
+    const click=sel=>evalJS(`document.querySelector('${sel}').click()`);
+    const view=()=>evalJS('ECO.app.chartView');
+    const advance=async(h=3)=>{
+      const old=await evalJS('ECO.app.state.t');
+      await evalJS(`ECO.engine.stepHours(ECO.app.engine,${h})`);
+      const now=await evalJS('ECO.app.state.t');assert.ok(now>old);return now;
+    };
+    const pan=dx=>evalJS(`(()=>{
+      const cv=document.getElementById('nbChart'),r=cv.getBoundingClientRect();
+      const send=(kind,x)=>cv.dispatchEvent(new PointerEvent(kind,{pointerId:7,clientX:r.left+r.width*.4+x,clientY:r.top+40}));
+      send('pointerdown',0);send('pointermove',${dx});send('pointerup',${dx});
+    })()`);
+    try {
+      await c.send('Page.navigate',{url:INDEX+'?demo'});await sleep(900);
+      await evalJS('ECO.app.engine.paused=true;ECO.app.state.alarms.forEach(a=>a.on=false)');
+      await click('#tabNote');await sleep(650);
+      await click('#nbBody [data-chart=zoomin]');
+      const span=await view();const t=await advance();
+      assert.equal((await view()).t1,t,'放大后必须持续跟随');
+      assert.equal((await view()).t0,t-(span.t1-span.t0));
+      await pan(2);const t2=await advance();assert.equal((await view()).t1,t2,'轻触不应暂停跟随');
+      await pan(55);const past=await view();assert.ok(past.t1<t2);
+      await advance();assert.equal((await view()).t1,past.t1,'回看不应跳回现在');
+      await click('#nbBody [data-chart=live]');assert.equal((await view()).t1,await evalJS('ECO.app.state.t'));
+      await pan(50);await pan(-150);const t3=await advance();assert.equal((await view()).t1,t3,'拖回右端恢复跟随');
+      await click('#nbBody [data-chart=all]');const t4=await advance();const all=await view();
+      assert.equal(all.t0,all.f0);assert.equal(all.t1,t4,'全部应随数据扩展');
+      await evalJS(`document.querySelector('#nbChart').dispatchEvent(new WheelEvent('wheel',{deltaY:-70,clientX:125}))`);
+      const t5=await advance();assert.equal((await view()).t1,t5);
+      await click('#nbBody [data-chart=reset]');await click('#chartBtn');await sleep(450);
+      await click('.fc-legend [data-series=temp]');await click('.fc-expand');await sleep(450);
+      await click('#chartModal [data-series=ph]');
+      assert.equal(await evalJS(`document.querySelectorAll('.chart-legend [data-series=ph].on').length`),3);
+      await click('#chartModal [data-chart=zoomin]');
+      await evalJS('ECO.engine.advance(ECO.app.engine,60)');await sleep(950);
+      assert.equal((await view()).t1,await evalJS('ECO.app.state.t'),'右端应包含最后一个模拟步');
+      assert.ok(await evalJS(`Array.from(document.querySelectorAll('.chart-legend [data-series=temp] b')).every(b=>b.textContent===ECO.app.state.water.temp.toFixed(1))`));
+      assert.ok(await evalJS(`!document.getElementById('errbox') && ['#chartModal','.float-chart'].every(sel=>{const el=document.querySelector(sel),r=el.getBoundingClientRect(); return r.x>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth+1;})`));
+      console.log('曲线测试通过',VW,VH);
+    } finally {c.close();proc.kill();}
+    return;
+  }
+  if (frames[0] === '--tools') {
+    const assert=require('node:assert/strict');
+    const click=sel=>evalJS(`document.querySelector('${sel}').click()`);
+    const input=(sel,v)=>evalJS(`(()=>{const i=document.querySelector('${sel}');i.value=${v};i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    const tool=id=>click(`[data-tool=${id}]`);
+    try {
+      await c.send('Page.navigate',{url:INDEX+'?intro=16'});await sleep(800);
+      await click('[data-act=free]');await sleep(550);await evalJS('ECO.app.engine.paused=true');
+      const failures=[];
+      for(const id of ['lamp','feed','probe','heat','env','drop','tweezer','lens']) {
+        if(['heat','env','drop','tweezer','lens'].includes(id)&&!await evalJS('document.querySelector("#tools").classList.contains("expanded")')) await click('.fv-extras');
+        await tool(id);await sleep(230);
+        const issue=await evalJS(`(()=>{
+          const panel=document.querySelector('.instrument:not(.probe-card)');if(!panel)return '无操作面板';
+          const r=panel.getBoundingClientRect(),x=panel.querySelector('.inst-close'),b=x.getBoundingClientRect();
+          if(!x.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)))return '关闭按钮不可点';
+          if(r.top<0||r.right>innerWidth+1||r.bottom>innerHeight||panel.scrollWidth>panel.clientWidth+1)return '溢出';
+          if(!panel.dataset.instrument)return '旧版面板';
+          if(Array.from(panel.querySelectorAll('input[type=range]')).some(i=>!i.style.getPropertyValue('--fill'))) return '滑杆轨道没有读数';
+          if(document.querySelectorAll('.tool.active').length!==1)return '工具选中状态冲突';
+          return '';})()`);
+        if(issue) failures.push(id+':'+issue);
+        if(id==='drop') {
+          const before=await evalJS('ECO.app.state.water.nh4');
+          await evalJS(`document.querySelector('#scene').dispatchEvent(new PointerEvent('pointerdown',{clientX:2,clientY:2}))`);
+          if(await evalJS('ECO.app.state.water.nh4')!==before)failures.push('瓶外误投');
+        }
+        if(id==='tweezer') {
+          const before=await evalJS('ECO.app.state.flora.ceratophyllum');
+          await click('[data-add=ceratophyllum]');await click('[data-del=ceratophyllum]');
+          if(await evalJS('ECO.app.state.flora.ceratophyllum')!==before) failures.push('减一次清空整种水草');
+        }
+      }
+      assert.deepEqual(failures,[]);
+      await input('[data-lens]',3);assert.equal(await evalJS('ECO.app.lensZoom'),3);
+      await click('.inst-close');assert.ok(await evalJS('!ECO.app.lens&&!ECO.app.tool'));
+      await tool('lamp');await input('[data-dial]',75);assert.equal(await evalJS('ECO.app.state.env.lamp'),.75);
+      await tool('heat');await input('[data-dial]',26);assert.equal(await evalJS('ECO.app.state.env.heater'),26);
+      await click('[data-act=heaterOff]');assert.ok(await evalJS(`ECO.app.state.env.heater===null && document.querySelector('[data-val]').textContent.includes('关闭')`));
+      await tool('env');await input('[data-env=roomTemp]',26);await click('[data-sub="2"]');
+      assert.ok(await evalJS('ECO.app.state.env.roomTemp===26 && ECO.app.state.env.substrate===2'));
+      await tool('drop');
+      await click('[data-act=med]');
+      assert.ok(await evalJS(`document.querySelector('[data-act=med] em').textContent.includes('再次')`));
+      await click('[data-act=nut]');
+      assert.ok(await evalJS(`!document.querySelector('[data-act=med] em').textContent.includes('再次')`));
+      await tool('probe');await click('[data-act=pulse]');await sleep(250);
+      assert.ok(await evalJS(`ECO.app.pulse && document.querySelector('[data-act=pulse]').disabled`));
+      await tool('feed');await click('[data-portion="0.05"]');
+      const delta=await evalJS(`(()=>{const p=ECO.render.toScreen(782,430),s=ECO.app.state,old=s.pools.feed;document.querySelector('#scene').dispatchEvent(new PointerEvent('pointerdown',{clientX:p.x,clientY:p.y}));return s.pools.feed-old;})()`);
+      assert.ok(Math.abs(delta-.05)<1e-6);
+      await click('[data-view=watch]');
+      assert.ok(await evalJS(`document.querySelectorAll('#resident meter').length===2 && !ECO.app.tool`));
+      await tool('scape');
+      assert.ok(await evalJS(`document.querySelector('#resident').hidden && !document.querySelector('.instrument')`));
+      await click('[data-edit=empty]');
+      assert.ok(await evalJS(`document.querySelectorAll('#roots button').length>0`),'清空需要确认');
+      await click('[data-edit=cancel]');
+      assert.ok(await evalJS(`!document.querySelector('#errbox')`));console.log('器械测试通过',VW,VH);
+    } finally { c.close();proc.kill(); }
+    return;
+  }
   if (frames[0] === '--camera') {
     const assert=require('node:assert/strict');
     try {
@@ -276,6 +435,7 @@ async function main() {
         console.log(outcome,await evalJS('ECO.app.state.t'));
         if(outcome==='dawn') await evalJS(`document.querySelector('[data-do=start]').click()`);
       }
+      assert.ok(await evalJS(`document.querySelector('#settlement')?.textContent.includes('挑战完成')`));
       await evalJS(`document.querySelector('[data-do=retry]').click()`);
       assert.ok(await evalJS('ECO.app.state.t===27000 && ECO.app.state.animals.length===4 && ECO.app.state.env.lid===0'));
       await evalJS(`document.querySelector('[data-do=start]').click()`);

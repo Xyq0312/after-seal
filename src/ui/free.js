@@ -31,13 +31,16 @@
       <button data-view="watch">${icon('M2 6L8 10Q15 3 22 12Q15 21 8 14L2 18Z M17 11V12M11 8L13 5 16 7')}居民</button><button data-view="save" title="保存主瓶到此浏览器，保留近期记录">${icon('M4 3H17L21 7V21H4Z M8 3V9H16V3M8 21V14H17V21')}<span>保存</span></button></div>
       <div class="fv-zoom" aria-label="观察镜头"><button data-view="minus" aria-label="缩小">−</button><button data-view="home" title="镜头复位">全景</button><button data-view="plus" aria-label="放大">＋</button></div>
       <div class="fv-tip" hidden></div>
-      <section id="resident" hidden><button data-watch="close" aria-label="关闭居民手记">×</button>
-        <h2>居民手记</h2><div class="fv-names"><button data-watch="prev" aria-label="上一只">‹</button><strong></strong><button data-watch="next" aria-label="下一只">›</button></div>
-        <p class="fv-bio"></p><div class="fv-vital"></div><p class="fv-status"></p>
+      <section id="resident" hidden>
+        <h2>居民手记<button data-watch="close" aria-label="关闭居民手记">×</button></h2><div class="fv-names"><button data-watch="prev" aria-label="上一只">‹</button><strong></strong><button data-watch="next" aria-label="下一只">›</button></div>
+        <p class="fv-bio"></p><div class="fv-vital">
+        <label>健康<meter min="0" max="100"></meter><output></output></label>
+        <label>能量<meter min="0" max="135"></meter><output></output></label></div><p class="fv-status"></p>
         <div class="fv-name"><input aria-label="昵称" maxlength="12" placeholder="给它起个名字"><button data-watch="name">取名</button></div>
         <button data-watch="follow">跟随观察</button></section>
       <section id="garden" hidden></section><div id="roots"></div><div class="fv-mark" hidden></div>`;
     document.body.append(ui);
+    ui.querySelector('.fv-controls').append($('resetBtn'));
     $('hud').append($('waterHint'));
     const pace=document.createElement('select');pace.id='pace';pace.setAttribute('aria-label','时间速度');
     document.querySelectorAll('.spd').forEach(b=>{
@@ -79,6 +82,16 @@
       extras.querySelector('span').textContent=on?'收起':'更多';extras.setAttribute('aria-expanded',String(on));
     }
     extras.onclick=()=>{closeTool();more(!$('tools').classList.contains('expanded'));};
+    let toolCamera=null;
+    function instrument(on) {
+      if(on) {
+        more(false); toolCamera=R.view.cam;
+        if(innerWidth/innerHeight<=.93) camera(home());
+      } else {
+        if(toolCamera&&innerWidth/innerHeight<=.93) camera(toolCamera);
+        toolCamera=null;
+      }
+    }
     $('waterHint').onclick=()=>$('tabData').click();
     function setTour(on) {
       tour=on; tourAge=0; q('[data-tour]').textContent=on?'停止巡游':'自动巡游';
@@ -98,6 +111,10 @@
     function home() {
       const {W,H,scale}=R.view;
       const narrow=W/H<.93, editing=!!draft;
+      if(narrow&&toolCamera) {
+        const z=Math.max(1,H*.36/(526*scale));
+        return {x:R.layout.cx,y:453+.267*H/(scale*z),z};
+      }
       const study=mode==='study', show=mode==='watch';
       const z=Math.max(1,Math.min(W*(narrow?.85:.39)/340,H*(show?.87:narrow?(editing?.47:study?.30:.54):editing?.84:study?.76:.68)/526)/scale);
       return {x:R.layout.cx+(study&&!narrow?W*.165/(scale*z):0),y:453+(show?0:narrow&&study?.264:narrow&&editing?.223:narrow?.012:.043)*H/(scale*z),z};
@@ -125,7 +142,11 @@
       const a=watched;
       q('.fv-names strong').textContent=name(a);
       q('.fv-bio').textContent=`${ECO.params.SPECIES[a.sp].name} · ${Math.floor(a.age)} 日龄 · ${(a.mass*1000).toFixed(1)} mg`;
-      q('.fv-vital').textContent=`健康 ${Math.round(a.health)} / 100　能量 ${Math.round(a.energy*100)}%`;
+      const readings=[Math.round(a.health),Math.round(a.energy*100)];
+      book.querySelectorAll('meter').forEach((m,i)=>{
+        m.value=readings[i];m.nextElementSibling.textContent=readings[i]+(i?'%':' / 100');
+        m.classList.toggle('low',readings[i]<(i?50:60));
+      });
       q('.fv-status').textContent=s.water.o2<3?'水中缺氧，留意溶氧告警。':a.health<50?'身体虚弱，检查水质与食物。':a.energy<.28?'能量偏低，留意食物是否充足。':a.sp==='fish'?'在水草上方巡游。':a.sp==='shrimp'?'在底砂附近活动。':'沿着瓶底缓慢移动。';
       const behavior=ECO.life.behavior(a.uid);
       if(behavior&&a.health>=50&&s.water.o2>=3) q('.fv-status').textContent=behavior;
@@ -134,7 +155,7 @@
     function watch(a) {
       if(!a) return ECO.app.toast('还没有居民，点「造景」放入第一只。');
       if(app.review||draft) return;
-      closeTool(); label.hidden=true; watched=a; book.hidden=false;
+      closeTool(); more(false); label.hidden=true; watched=a; book.hidden=false;
       q('.fv-name input').value=a.nickname||''; updateBook();
     }
     function inspect(x,y) {
@@ -174,12 +195,13 @@
       const part=draft.scape[current];
       const brush=Object.keys(pieces).map(id=>`<button data-material="${id}" aria-pressed="${id===material}"><svg viewBox="0 0 32 32"><path d="${pieces[id][2]}"/></svg>${pieces[id][0]}</button>`).join('');
       const animals=draft.animals.map((a,i)=>`<button data-animal="${i}" title="移出这只居民"></button>`).join('');
-      garden.innerHTML=`<h2>水下庭院 <small>时间暂停</small></h2>
+      garden.innerHTML=`<h2>水下庭院 <small>已暂停</small></h2>
         <div class="fv-brush">${brush}<button data-edit="move" aria-pressed="${!material}">${icon('M3 12H21M8 7L3 12 8 17M16 7L21 12 16 17')}移动</button></div>
         <p role="status">${material?'点水中放入'+pieces[material][0]+'，可以连续放置。':'左右拖动根部移位 · 重叠时再点切换'}</p>
         ${part?`<div class="fv-part"><b>${pieces[part.id][0]}</b><button data-edit="flip">翻转</button>${decor(part.id)?'<button data-edit="size">大小</button>':''}<button data-edit="remove">移除</button></div>`:''}
         <details><summary>瓶中居民 · ${draft.animals.length} 只</summary><div class="fv-list">${animals||'暂无居民'}</div></details>
         <div class="fv-edit"><button data-edit="undo" ${history.length?'':'disabled'}>撤销</button><button data-edit="empty">清空布景</button></div>
+        <div class="fv-confirm" hidden><p>移出全部居民和景物？水质与时间会保留。</p><button data-edit="keep">保留</button><button data-edit="clearAll">确认清空</button></div>
         <div class="fv-edit"><button data-edit="cancel">取消</button><button data-edit="apply">完成布景</button></div>`;
       garden.querySelectorAll('[data-animal]').forEach((b,i)=>b.textContent=name(draft.animals[i])+'　移出');
       roots.innerHTML=draft.scape.map((p,i)=>`<button data-root="${i}" title="${pieces[p.id][0]}" aria-label="移动${pieces[p.id][0]}" aria-pressed="${i===current}"></button>`).join('');
@@ -213,6 +235,9 @@
       if(action==='undo'&&history.length) {draft=history.pop(); current=-1;}
       if(action==='move') {material=null;current=-1;}
       if(action==='empty') {
+        const note=q('.fv-confirm');note.hidden=false;note.scrollIntoView({block:'nearest'});return;
+      }
+      if(action==='clearAll') {
         remember();draft.scape=[];draft.flora={};draft.animals=[];current=-1;material='ceratophyllum';
       }
       if(part && ['size','flip','remove'].includes(action)) {
@@ -339,7 +364,7 @@
       elapsed+=dt;if(elapsed>.35) {updateBook();elapsed=0;}
     }
     camera(home());
-    return {edit,stopWatching,tick,changeMode,get draft(){return draft;}};
+    return {edit,stopWatching,tick,changeMode,instrument,get draft(){return draft;}};
   }
   ECO.free={mount,resume};
 })(window.ECO);

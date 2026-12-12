@@ -113,29 +113,30 @@
     function report() {
       const s=run.engine.state;
       const running=run.phase==='running';
-      const won=run.phase==='won', lost=run.phase==='lost';
-      const result=won||lost;
-      const diversity=new Set(s.animals.map(a=>a.sp)).size;
-      const title=won?'第三次日出':lost?'封瓶中断':running?`第${'一二三'[run.days.length]}个昼夜`:'又见晨光';
-      const detail=won?'所有居民都留了下来。':lost?run.reason+'。试试减少动物、补种金鱼藻，或调整每天的灯力。':running?'灯光按昼夜自动开关。观察夜里氧气的变化。':'天亮了。选择下一天的灯力。';
+      const title=running?`第${'一二三'[run.days.length]}个昼夜`:'又见晨光';
+      const detail=running?'灯光按昼夜自动开关。观察夜里氧气的变化。':'天亮了。选择下一天的灯力。';
       return `<h2>${title}</h2><p>${detail}</p>
         <div class="ts-clock"></div><div class="ts-read"></div>
         <svg class="ts-graph" viewBox="0 0 300 103" role="img" aria-label="溶氧轨迹，虚线为 3 mg/L 警戒线"><path d="M100 0V100M200 0V100" stroke="#efd49925"/><path d="M0 80H300" stroke="#dd9368" stroke-dasharray="3 5"/><polyline fill="none" stroke="#8fd0c0" stroke-width="2"/></svg>
         <p>溶氧 mg/L · 虚线为警戒值 3</p>
-        <div class="ts-days">${run.days.map((n,i)=>`<div>${lost&&i===run.days.length-1?'中断前':'第'+(i+1)+' 天'}最低溶氧 <b>${n.toFixed(2)}</b></div>`).join('')}</div>
-        ${result?`<p>居民 ${diversity} 种 · 出生 ${s.stats.births} · 死亡 ${s.stats.deaths}</p>`:''}`;
+        <div class="ts-days">${run.days.map((n,i)=>`<div>第 ${i+1} 天最低溶氧 <b>${n.toFixed(2)}</b></div>`).join('')}</div>`;
     }
     function show() {
       const build=run.phase==='build', running=run.phase==='running', ready=build||run.phase==='dawn';
       const s=run.engine.state;
       panel.dataset.phase=run.phase;
+      if(run.phase==='won'||run.phase==='lost') {
+        panel.innerHTML=`<div id="settlement" class="rp" role="region" aria-labelledby="rp-title">
+          ${ECO.report.page(run.engine,s,run)}<footer>${button('free','保留此瓶，自由观察')}${button('retry','原布局再试')}</footer></div>`;
+        return;
+      }
       panel.innerHTML=`<section class="ts-tray">${build?inventory():report()}</section>
         <section class="ts-book"><h1>三夜守瓶</h1>
           <p>密封 72 小时，保住所有居民，别让水质触发告警。第二天雨幕遮光，灯力减半。</p>
           ${ready?choice():running?`<h3>有效灯力 ${Math.round(s.env.lamp*100)}% · 余电 ${run.energy} 格</h3>`:'<h3>观察手记</h3>'}
           <div class="ts-goals"></div>
           ${ready?`<button data-do="start" class="ts-main">${build?'封瓶 · 开始挑战':'度过下一天'}</button>`:
-            running?`<button class="ts-main" data-do="pause">${run.engine.paused?'继续观察':'暂停时间'}</button>`:`<button class="ts-main" data-do="retry">原布局再试</button>`}
+            `<button class="ts-main" data-do="pause">${run.engine.paused?'继续观察':'暂停时间'}</button>`}
           ${button('free',build?'不挑战，进入自由沙盒':ready||running?'退出挑战，保留此瓶自由观察':'保留此瓶，继续自由观察')}
         </section>`;
       if(build) {
