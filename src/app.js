@@ -47,6 +47,8 @@
     S.addFlora(s, 'moss', 12);
     S.addFlora(s, 'chlorella', 0.9);
     S.addFlora(s, 'duckweed', 1.1);
+    // 只复用新版布景的锚点，不改变示例原有的生物量和物种配比。
+    s.scape = ECO.tides.layout('grove').filter(p=>ECO.tides.plant(p.id)||ECO.tides.decor(p.id));
     S.addAnimal(s, 'shrimp', 7);
     S.addAnimal(s, 'snail', 3);
     S.addAnimal(s, 'fish', 2);
@@ -165,7 +167,7 @@
 
     state = startEmpty ? makeEmpty() : makeDemo();
     engine = E.create(state);
-    engine.speed = startEmpty ? 0 : 600;
+    engine.speed = startEmpty ? 60 : 600;
     engine.paused = startEmpty;
 
     if (sandbox) {
@@ -177,7 +179,8 @@
         engine.logs.push({ t:state.t, type:'seed', text:'溪谷初醒。自由观察从这里开始。' });
       } else toast('已恢复主瓶，选择时间倍率继续');
     } else if (startEmpty) {
-      engine.logs.unshift({ t: 0, type: 'seed', day: 0, text: '一只空的生态瓶：水、砂，什么都没有。' });
+      state.scape=[];
+      engine.logs.unshift({ t: state.t, type: 'seed', day: 0, text: '一只空的生态瓶：水、砂，什么都没有。' });
     } else {
       const was = engine.paused;
       engine.paused = true;
@@ -191,7 +194,7 @@
     }
 
     bindUI();
-    if (sandbox) enterFree();
+    if (!playTides) enterFree();
     if (playTides) {
       trial = ECO.tides.mount(next => {
         engine = next; state = next.state;
@@ -253,7 +256,6 @@
         }
       }, 120);
     }
-    if (!SHOT && !playTides && !sandbox) setTimeout(() => toast('点左下角喇叭开启声景 · 右下角封口'), 2200);
     requestAnimationFrame(loop);
   }
 
@@ -297,7 +299,7 @@
         hudAcc = 0;
         updateHUD();
         instEl?.refresh();
-        try { ECO.tutorial.tick(state, engine); } catch (e) { /* ignore */ }
+    if(!free?.draft&&!APP.review) ECO.tutorial.tick(state,engine);
         if (!trial && !free?.draft && !APP.review) { checkAlarm(); checkPulse(); }
       }
 
@@ -1269,7 +1271,7 @@
   function redrawCharts() {
     for(const cv of document.querySelectorAll('#nbChart,.fc-canvas,#chartModalCanvas')) {
       cv.hoverFraction=null;
-      if(cv.offsetWidth && !cv.closest('.chart-modal:not(.show)')) drawChart(cv);
+      if(!cv.closest('.chart-modal:not(.show)')) drawChart(cv);
     }
   }
 
@@ -1298,6 +1300,8 @@
 
   function drawChart(cv) {
     if (!cv) return;
+    const hist=chartHistory(),view=chartView(hist);
+    syncChart(cv,view&&CHART.zoom?.end!=null?hist.findLast(d=>d.t<=view.t1):hist.at(-1));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
@@ -1307,8 +1311,6 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
 
-    const hist=chartHistory(),view=chartView(hist);
-    syncChart(cv,view&&CHART.zoom?.end!=null?hist.findLast(d=>d.t<=view.t1):hist.at(-1));
     if (!view) {
       c.fillStyle='#665336';c.font='13px sans-serif';c.textAlign='center';
       c.fillText('等待下一次采样 · 每 10 模拟分钟记录一次',w/2,h/2,w-15);return;

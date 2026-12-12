@@ -153,7 +153,12 @@
       }
       case 'prune': {
         const left=(s.flora[act.id]||0)-act.amount;
-        if(left>1e-8) s.flora[act.id]=left;
+        if(left>1e-8) {
+          s.flora[act.id]=left;
+          const items=s.scape||[];
+          const last=items.findLastIndex(p=>p.id===act.id&&p.auto);
+          if(last>=0 && items.filter(p=>p.id===act.id).length>Math.ceil(left/(SPECIES[act.id].seedC/2))) items.splice(last,1);
+        }
         else {
           delete s.flora[act.id];
           if(s.scape) s.scape=s.scape.filter(p=>p.id!==act.id);

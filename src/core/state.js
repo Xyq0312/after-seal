@@ -96,11 +96,37 @@
     return s;
   }
 
-  function addFlora(s, id, amount) {
+  // 镊子不指定落点。优先留出中间的游动空间，不消耗仿真的随机数。
+  const roots = {
+    ceratophyllum: [-106,93,-61,55,-24,127],
+    moss: [18,-48,68,-121,116,-8]
+  };
+  function anchor(s,id,x) {
+    const sites=roots[id];
+    if(!sites) return;
+    const items=s.scape ||= [];
+    if(x!=null) { items.push({id,x}); return; }
+    const n=items.filter(p=>p.id===id).length;
+    if(n>=sites.length || (items.length>=24 && n)) return;
+    const distance=v=>Math.min(...items.map(p=>Math.abs(p.x-v)));
+    const spot=sites.find(v=>distance(v)>=33) ?? sites.reduce((a,b)=>distance(a)>=distance(b)?a:b);
+    items.push({id,x:spot,auto:true});
+  }
+
+  function restorePlants(s) {
+    for(const id of Object.keys(roots)) {
+      if(!(s.flora[id]>0) || s.scape?.some(p=>p.id===id)) continue;
+      const n=Math.min(roots[id].length,Math.ceil(s.flora[id]/(SPECIES[id].seedC/2)));
+      for(let i=0;i<n;i++) anchor(s,id);
+    }
+  }
+
+  function addFlora(s, id, amount, x) {
     const sp = SPECIES[id];
     if (!sp) return;
     const add = amount == null ? sp.seedC : amount;
     s.flora[id] = (s.flora[id] || 0) + add;
+    if(add>0) anchor(s,id,x);
   }
 
   function addAnimal(s, id, n) {
@@ -182,7 +208,7 @@
   }
 
   ECO.state = {
-    createState, addFlora, addAnimal, removeAnimal, countSpecies,
+    createState, addFlora, restorePlants, addAnimal, removeAnimal, countSpecies,
     totalCarbon, totalNitrogen, totalPhosphorus, cloneState, preset
   };
 })(typeof window !== 'undefined' ? window : globalThis);

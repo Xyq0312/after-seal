@@ -296,85 +296,49 @@ body::after {
 
 /* ---------------- 新手教程 ---------------- */
 .tut-card {
-  position: fixed;
-  left: calc(46px * var(--s));
-  top: 50%;
-  z-index: 40;
-  width: calc(338px * var(--s));
-  padding: calc(24px * var(--s)) calc(26px * var(--s)) calc(18px * var(--s));
-  background: linear-gradient(178deg, rgba(250,244,230,.98), rgba(233,222,199,.98));
-  color: #2e2518;
-  border: 1px solid rgba(120,98,62,.38);
-  box-shadow: 0 calc(24px * var(--s)) calc(64px * var(--s)) rgba(0,0,0,.62);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-50%) rotate(-.4deg) scale(.98);
-  transition: opacity .4s ease, transform .4s cubic-bezier(.19,1,.22,1);
+  position:fixed; left:var(--edge,3vw); top:50%; transform:translateY(-50%);
+  width:clamp(254px,24vw,410px);z-index:32;max-height:55vh;overflow:auto;
+  padding:1.35em 1.5em; border-radius:14px;border:1px solid var(--rim,#b5985a70);
+  font:clamp(14px,1vw,18px)/1.65 'Microsoft YaHei',sans-serif;color:#d4e5db;
+  background:linear-gradient(145deg,#1c3938fa,#0a1e20fc);box-shadow:0 16px 46px #030d105e;
+  opacity:0;visibility:hidden;transition:opacity .2s;
 }
-.tut-card.show {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(-50%) rotate(-.4deg) scale(1);
+.tut-card.show {opacity:1;visibility:visible}
+.tut-card.ok {border-color:#b0dfc6}
+.tut-top,.tut-foot {display:flex;justify-content:space-between;align-items:center;gap:1em}
+.tut-top {font-size:.87em;letter-spacing:.08em;color:var(--teal)}
+.tut-meter {height:3px;background:#88aca739;margin:.65em 0 1.15em}
+.tut-meter i {display:block;height:100%;background:var(--teal);transition:width .28s ease}
+.tut-card h3 {font:normal 1.6em/1.2 var(--hand);margin:0 0 .55em;color:#ffedca}
+.tut-card p b {font-weight:500;color:var(--gilt,#ffda96)}
+.tut-progress:not(:empty) {margin-top:.7em;color:#b3ead8;font-size:.9em;font-variant-numeric:tabular-nums}
+.tut-foot {margin-top:1.15em}
+.tut-foot button {cursor:pointer;font:inherit;border:none;border-radius:5px;min-height:34px}
+.tut-skip {color:#b4cabe;background:transparent}
+.tut-skip:hover {color:#fff}
+.tut-next {margin-left:auto;padding:.45em 1.35em;color:#192420;background:#eaca90}
+.tut-next:hover {background:#ffdfaa}
+.tut-focus {outline:2px solid #f0ca81;outline-offset:2px}
+body:is(.quiet,.gardening,.studying,.lens-on) :is(.tut-card,.tut-arrow),body:has(#resident:not([hidden])) :is(.tut-card,.tut-arrow) {display:none}
+@media(max-aspect-ratio:93/100) {
+  .in-tutorial .hud,.in-tutorial .fv-tip {display:none}
+  .tut-card {left:3vw;top:8vh;transform:none;width:calc(94vw - 90px);padding:.78em 1em;font-size:13px;max-height:32vh}
+  .tut-meter {margin:.35em 0 .55em}
+  .tut-card h3 {font-size:1.3em;margin-bottom:.28em}
+  .tut-card p {line-height:1.45}
+  .tut-foot {margin-top:.3em}
+  .tut-progress:not(:empty) {margin-top:.3em}
+  .in-tutorial .tut-arrow-line,.in-tutorial .tut-arrow-head {display:none}
+  .in-tutorial.using-instrument #freeView .fv-modes {display:none}
+  .in-tutorial.using-instrument .tut-card {top:1.2vh;max-height:17vh;padding:.58em .85em}
+  .in-tutorial.using-instrument .tut-card :is(.tut-top,.tut-meter) {display:none}
+  .in-tutorial.using-instrument .tut-card h3 {padding-right:5em;font-size:1.15em}
+  .in-tutorial.using-instrument .tut-foot {position:absolute;top:0;right:.85em;margin:0}
+  .in-tutorial.using-instrument:has([data-tool=feed].active) .tut-card p {display:none}
 }
-.tut-card.ok { border-color: rgba(74,107,58,.6); }
-.tut-tape {
-  position: absolute;
-  top: calc(-9px * var(--s));
-  left: calc(28px * var(--s));
-  width: calc(74px * var(--s));
-  height: calc(20px * var(--s));
-  background: rgba(214,196,150,.55);
-  transform: rotate(-2deg);
-  box-shadow: 0 1px 2px rgba(0,0,0,.12);
-}
-.tut-top {
-  display: flex; justify-content: space-between; align-items: baseline;
-  margin-bottom: calc(10px * var(--s));
-}
-.tut-kicker {
-  font-size: calc(9.5px * var(--s)); letter-spacing: .3em;
-  color: #9c3a26; text-transform: uppercase;
-}
-.tut-count {
-  font-family: var(--latin); font-size: calc(10px * var(--s));
-  color: #6b573a; letter-spacing: .1em;
-}
-.tut-card h3 {
-  font-family: var(--serif); font-weight: 400;
-  font-size: calc(19px * var(--s)); line-height: 1.35;
-  margin: 0 0 calc(10px * var(--s));
-  color: #2a2116;
-}
-.tut-card p {
-  font-size: calc(12.5px * var(--s)); line-height: 1.85;
-  color: #4a3c2a; margin: 0 0 calc(16px * var(--s));
-}
-.tut-card p b { color: #2a2116; font-weight: 600; }
-.tut-foot { display: flex; justify-content: space-between; align-items: center; }
-.tut-skip {
-  background: none; border: none; cursor: pointer;
-  font-family: var(--serif); font-size: calc(10.5px * var(--s));
-  color: rgba(74,60,42,.55); letter-spacing: .12em; padding: 0;
-}
-.tut-skip:hover { color: #9c3a26; }
-.tut-next {
-  cursor: pointer;
-  font-family: var(--serif); font-size: calc(12px * var(--s));
-  letter-spacing: .18em; color: #1f1a12;
-  padding: calc(7px * var(--s)) calc(20px * var(--s));
-  background: linear-gradient(180deg, #d8bd86, #b3904f);
-  border: 1px solid rgba(70,50,24,.45);
-  box-shadow: 0 calc(3px * var(--s)) calc(10px * var(--s)) rgba(0,0,0,.25);
-}
-.tut-next:hover { filter: brightness(1.07); }
-
-.tut-focus {
-  animation: tutPulse 1.5s ease-in-out infinite;
-  z-index: 24;
-}
-@keyframes tutPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(232,184,119,0); }
-  45% { box-shadow: 0 0 0 calc(6px * var(--s)) rgba(232,184,119,.30); }
+@media(max-height:510px) and (orientation:landscape) {
+  .in-tutorial .hud {display:none}
+  .tut-card {left:1vw;top:38%;width:29vw;font-size:12px;padding:.85em;max-height:60vh}
 }
 
 .model-reset {
@@ -396,7 +360,7 @@ body::after {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 39;
+  z-index: 31;
   pointer-events: none;
   display: none;
   overflow: visible;
@@ -1284,7 +1248,7 @@ body.quiet > :is(.hud,.tools,.timeline,.side,.seal-btn,.float-chart,.sound-btn,.
   .free-mode .tl-speed {gap:3px}
   .free-mode .tl-speed :is(.spd,#pace,#toDawn) {padding:.52em .62em}
   .free-mode :is(.sound-btn,.chart-btn) {bottom:calc(var(--rail) + 84px)}
-  .free-mode:has(.tools.expanded) :is(.sound-btn,.chart-btn,.fv-zoom) {display:none}
+  .free-mode:has(.tools.expanded) :is(.sound-btn,.chart-btn),.free-mode:has(.tools.expanded) #freeView .fv-zoom {display:none}
   .free-mode .notebook {top:40vh;bottom:var(--rail);width:100vw}
   .free-mode .nb-head {padding:.2em 1em .1em 1.5em}
   .free-mode .research-pages {margin:0 1em}
@@ -2036,11 +2000,37 @@ window.addEventListener('error', function (e) {
     return s;
   }
 
-  function addFlora(s, id, amount) {
+  // 镊子不指定落点。优先留出中间的游动空间，不消耗仿真的随机数。
+  const roots = {
+    ceratophyllum: [-106,93,-61,55,-24,127],
+    moss: [18,-48,68,-121,116,-8]
+  };
+  function anchor(s,id,x) {
+    const sites=roots[id];
+    if(!sites) return;
+    const items=s.scape ||= [];
+    if(x!=null) { items.push({id,x}); return; }
+    const n=items.filter(p=>p.id===id).length;
+    if(n>=sites.length || (items.length>=24 && n)) return;
+    const distance=v=>Math.min(...items.map(p=>Math.abs(p.x-v)));
+    const spot=sites.find(v=>distance(v)>=33) ?? sites.reduce((a,b)=>distance(a)>=distance(b)?a:b);
+    items.push({id,x:spot,auto:true});
+  }
+
+  function restorePlants(s) {
+    for(const id of Object.keys(roots)) {
+      if(!(s.flora[id]>0) || s.scape?.some(p=>p.id===id)) continue;
+      const n=Math.min(roots[id].length,Math.ceil(s.flora[id]/(SPECIES[id].seedC/2)));
+      for(let i=0;i<n;i++) anchor(s,id);
+    }
+  }
+
+  function addFlora(s, id, amount, x) {
     const sp = SPECIES[id];
     if (!sp) return;
     const add = amount == null ? sp.seedC : amount;
     s.flora[id] = (s.flora[id] || 0) + add;
+    if(add>0) anchor(s,id,x);
   }
 
   function addAnimal(s, id, n) {
@@ -2122,7 +2112,7 @@ window.addEventListener('error', function (e) {
   }
 
   ECO.state = {
-    createState, addFlora, addAnimal, removeAnimal, countSpecies,
+    createState, addFlora, restorePlants, addAnimal, removeAnimal, countSpecies,
     totalCarbon, totalNitrogen, totalPhosphorus, cloneState, preset
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2637,6 +2627,10 @@ window.addEventListener('error', function (e) {
       if (!isFinite(s.flora[id])) { delete s.flora[id]; continue; }
       if (s.flora[id] < 0) s.flora[id] = 0;
     }
+    if(s.scape) for(let i=s.scape.length-1;i>=0;i--) {
+      const id=s.scape[i].id;
+      if(SPECIES[id]?.sub==='plant' && !s.flora[id]) s.scape.splice(i,1);
+    }
     for (const a of s.animals) {
       if (!isFinite(a.carb) || a.carb < 0) a.carb = (SPECIES[a.sp] ? SPECIES[a.sp].mass : 0.3) * 90;
       if (!isFinite(a.health)) a.health = 50;
@@ -2919,7 +2913,12 @@ window.addEventListener('error', function (e) {
       }
       case 'prune': {
         const left=(s.flora[act.id]||0)-act.amount;
-        if(left>1e-8) s.flora[act.id]=left;
+        if(left>1e-8) {
+          s.flora[act.id]=left;
+          const items=s.scape||[];
+          const last=items.findLastIndex(p=>p.id===act.id&&p.auto);
+          if(last>=0 && items.filter(p=>p.id===act.id).length>Math.ceil(left/(SPECIES[act.id].seedC/2))) items.splice(last,1);
+        }
         else {
           delete s.flora[act.id];
           if(s.scape) s.scape=s.scape.filter(p=>p.id!==act.id);
@@ -4708,75 +4707,6 @@ function coneEdgesAt(y) {
     }
   }
 
-  function plantCeratophyllum(ctx, state, t, L, amount, back) {
-    const g = geom(L);
-    const n = back ? 4 : clamp(Math.round(3 + amount / 6), 3, 9);
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (let i = 0; i < n; i++) {
-      const seed = i * 7.31 + (back ? 40 : 0);
-      const u = (i / Math.max(1, n - 1) - 0.5) * 0.86 + (rnd(seed) - 0.5) * 0.06;
-      const baseY = g.y(0.995);
-      const h = (0.34 + rnd(seed * 2.1) * 0.55) * g.h * (0.75 + Math.min(1, amount / 28) * 0.4);
-      const lean = (rnd(seed * 3.3) - 0.5) * 0.16;
-      const sway = Math.sin(t * 0.42 + i * 1.7) * 0.022;
-      const topX = g.x(u + lean + sway);
-      const topY = baseY - h;
-      const bx = g.x(u), by0 = baseY;
-
-      ctx.beginPath();
-      ctx.moveTo(bx, by0);
-      ctx.bezierCurveTo(
-        bx + lean * 40, baseY - h * 0.35,
-        bx + lean * 70 + Math.sin(t * 0.4 + i) * 7, baseY - h * 0.72,
-        topX, topY
-      );
-      ctx.strokeStyle = back ? 'rgba(30,52,24,0.55)' : 'rgba(52,82,34,0.92)';
-      ctx.lineWidth = back ? 1.2 : 1.7;
-      ctx.stroke();
-
-      const nodes = Math.max(3, Math.floor(h / 15));
-      for (let k = 1; k < nodes; k++) {
-        const v = k / nodes;
-        const nx = bx + lean * 70 * v + Math.sin(t * 0.4 + i + v * 2.2) * 7 * v;
-        const ny = baseY - h * v;
-        const spread = (9 + Math.sin(v * Math.PI) * 9) * (0.85 + rnd(seed + k) * 0.35);
-        for (let s = 0; s < 4; s++) {
-          const side = s % 2 === 0 ? -1 : 1;
-          const tier = s < 2 ? 0 : 1;
-          const base = side > 0 ? -0.58 : Math.PI + 0.58;
-          const ang = base + (tier ? -0.16 : 0.14) + Math.sin(t * 0.9 + k + i) * 0.10;
-          const len = spread * (1.0 + rnd(seed * 3 + k * 7 + s) * 0.55) * (tier ? 0.82 : 1);
-          const col = back
-            ? `rgba(30,50,24,${0.30 - v * 0.1})`
-            : `rgba(${54 + k % 4 * 6},${88 + k % 3 * 5},${34},${0.62 - v * 0.18})`;
-          leafShape(ctx, nx, ny, len, ang, side * 3.2, 1.7 + (1 - v) * 0.7, col,
-            back ? null : 'rgba(96,126,58,0.25)');
-        }
-      }
-    }
-    ctx.restore();
-  }
-
-  function plantMoss(ctx, state, t, L, amount) {
-    const g = geom(L);
-    const n = clamp(Math.round(6 + amount * 1.4), 6, 48);
-    for (let i = 0; i < n; i++) {
-      const u = (rnd(i * 5.1) - 0.5) * 0.84;
-      const v = 0.84 + rnd(i * 2.3) * 0.14;
-      const x = g.x(u), y = g.y(v);
-      const r = 2 + rnd(i * 7) * 3.2;
-      const sway = Math.sin(t * 0.7 + i) * 0.7;
-      ctx.fillStyle = `rgba(${46 + i % 4 * 6},${74 + i % 5 * 5},${34},${0.55 + rnd(i) * 0.2})`;
-      ctx.beginPath();
-      ctx.ellipse(x + sway, y, r * 1.3, r * 0.85, rnd(i * 9) * 3, 0, 6.28);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(24,38,20,0.35)';
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-    }
-  }
-
   function plantFloat(ctx, state, t, L, amount) {
     const { cx, bw, waterY } = L;
     const n = clamp(Math.round(2 + amount * 0.6), 2, 9);
@@ -4805,7 +4735,8 @@ function coneEdgesAt(y) {
     return {x:L.cx+x,y:L.subY+11+4*Math.sin(x*.045)+6*Math.sin(x*.013+1)};
   }
   function drawScape(c, state, t, L) {
-    const items = state.scape, parts = new Set();
+    const items = state.scape, counts = {};
+    for(const p of items) counts[p.id]=(counts[p.id]||0)+1;
     for (const {id, x, flip, size=1, initialX=x} of items) {
       const seed = Math.abs(initialX) + 7;
       const pos=rootPosition(L,x);
@@ -4830,8 +4761,7 @@ function coneEdgesAt(y) {
           }
         }
       } else {
-        parts.add(id);
-        const amount=(state.flora[id]||0)/items.filter(p=>p.id===id).length;
+        const amount=(state.flora[id]||0)/counts[id];
         if(amount>.05) {
           const moss=id==='moss', h=moss?30:165+rnd(seed)*103;
           const growth=clamp(Math.sqrt(amount/(moss?5:8)),.12,1.23);
@@ -4852,18 +4782,12 @@ function coneEdgesAt(y) {
       }
       c.restore();
     }
-    return parts;
   }
 
   function drawFlora(ctx, state, t, L) {
     if (!state) return;
     const f = state.flora;
-    const placed = state.scape && drawScape(ctx,state,t,L);
-    if (!placed?.has('ceratophyllum') && (f.ceratophyllum || 0) > 0.05) {
-      plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, true);
-      plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, false);
-    }
-    if (!placed?.has('moss') && (f.moss || 0) > 0.05) plantMoss(ctx, state, t, L, f.moss);
+    if (state.scape?.length) drawScape(ctx,state,t,L);
     if ((f.duckweed || 0) > 0.05) plantFloat(ctx, state, t, L, f.duckweed);
     if ((f.hyacinth || 0) > 0.05) plantFloat(ctx, state, t, L, f.hyacinth * 1.6);
   }
@@ -5571,62 +5495,55 @@ function coneEdgesAt(y) {
   const REC_KEY = 'eco.recovery.v1';
 
   const count = (s, sp) => s.animals.filter(a => a.sp === sp).length;
-  const totalFlora = s => {
-    let n = 0;
-    for (const k in s.flora) n += s.flora[k];
-    return n;
-  };
-
+  // 分层引导：抽屉未展开时先定位「更多」，展开后再指向工具和具体操作。
+  function addTarget(id) {
+    const action=`[data-add="${id}"]`;
+    if(document.querySelector(action)) return action;
+    return document.querySelector('#tools.expanded') ? '[data-tool="tweezer"]' : '.fv-extras';
+  }
   const MAIN_STEPS = [
     {
-      kicker: '第一次使用',
-      title: '一只空的生态瓶',
-      body: '瓶子里现在只有水和砂。生态瓶靠四样东西活着：<b>光</b>、<b>生产者</b>、<b>清洁工</b>、<b>消费者</b>——再加一队看不见的<b>细菌</b>。跟着做完，它就能自己转起来。',
-      cta: '开始',
-      manual: true
+      kicker:'新手教程', title:'从一只空瓶开始',
+      body:'先给瓶子一点光，用底部<b>造景</b>种下水草，再请第一批居民入住。准备好后，我们一起封瓶。',
+      cta:'开始', manual:true
     },
     {
-      title: '第一步 · 开灯',
-      body: '点底部的<b>台灯</b>，把光照推到 <b>60%</b> 以上。没有光，水草就不会光合，瓶子里就没有氧气。',
-      target: '.tool[data-tool="lamp"]',
-      check: s => s.env.lamp > 0.5
+      title:'点亮台灯',
+      body:'点底部<b>台灯</b>打开器械面板，选<b>柔光</b>（65%）或把亮度滑块推到 <b>60%</b> 以上。',
+      target:()=>document.querySelector('[data-preset="65"]')?'[data-preset="65"]':'[data-tool="lamp"]',
+      check:s=>s.env.lamp>=.6
     },
     {
-      title: '第二步 · 放水草和清洁工',
-      body: '点<b>镊子</b> → 先放 <b>金鱼藻 20</b>，它是瓶子里唯一的氧气工厂；再放 <b>扁卷螺 2 只</b>，它吃藻和残渣。',
-      target: '.tool[data-tool="tweezer"]',
-      check: s => totalFlora(s) > 5 && count(s, 'snail') >= 1
+      title:'放入水草和清洁工',
+      body:'打开底部<b>更多 → 镊子</b>，给<b>金鱼藻</b>和<b>扁卷螺</b>各点两次「＋」。水草产氧，螺负责刮藻。',
+      target:s=>addTarget((s.flora.ceratophyllum||0)<18?'ceratophyllum':'snail'),
+      progress:s=>`金鱼藻 ${(s.flora.ceratophyllum||0).toFixed(1)} / 18 mgC/L · 扁卷螺 ${count(s,'snail')} / 2`,
+      check:s=>s.flora.ceratophyllum>=18&&count(s,'snail')>=2
     },
     {
-      title: '第三步 · 启动氮循环',
-      body: '点<b>滴管</b>投一点<b>饲料</b>。分解者把残饵变成氨，硝化菌再把氨变成硝酸盐——这一步是鱼能不能活下去的前提。',
-      target: '.tool[data-tool="drop"]',
-      check: s => (s.pools.feed || 0) > 0 || s.water.nh4 > 0.03 || s.pools.aob > 0.02
+      title:'启动氮循环',
+      body:'点底部<b>投食</b>，在面板里选<b>常规</b>，再点瓶中的水投放。残饵会逐渐分解，接下来观察水质。',
+      target:()=>ECO.app.tool==='feed'?null:'[data-tool="feed"]',
+      progress:()=>ECO.app.tool==='feed'?'现在点一下瓶中的水':'',
+      check:s=>s.pools.feed>0
     },
     {
-      title: '第四步 · 加速看两天',
-      body: '把倍率点到 <b>6h/s</b>，让瓶子跑过 <b>两天</b>。观察水质变化，这就是“养水”。',
-      target: '.spd[data-speed="21600"]',
-      check: (s, ctx) => s.t - ctx.t0 >= 2 * 86400
+      title:'给水两天时间',body:'在右下角<b>倍率下拉框</b>选 <b>6h/s</b>。两天后会自动暂停，再放鱼。',
+      target:'#pace',progress:s=>`已观察 ${Math.min(48,(s.t-stepT0)/3600).toFixed(1)} / 48 小时`,
+      check:s=>s.t-stepT0>=2*86400, pause:true
     },
     {
-      title: '第五步 · 放一条鱼',
-      body: '水养住了，现在可以放<b>斑马鱼</b>（镊子 → 斑马鱼）。鱼是消费者，也是最脆弱的一环。',
-      target: '.tool[data-tool="tweezer"]',
-      check: s => count(s, 'fish') >= 1
+      title:'迎接斑马鱼',body:'再次打开<b>更多 → 镊子</b>，在<b>斑马鱼</b>旁点一次「＋」。',
+      target:()=>addTarget('fish'),check:s=>count(s,'fish')>=1
     },
     {
-      title: '第六步 · 封口',
-      body: '点右下角的火漆印<b>封口</b>。封上之后，气体交换只剩水面那薄薄一层——这才是真正的生态瓶。',
-      target: '.seal-btn',
-      check: s => s.env.lid > 0.5
+      title:'封住瓶口',body:'点击底部工具托盘最右侧的<b>封口</b>。此后瓶内外的气体交换将大幅减少。',
+      target:'#sealBtn',check:s=>s.env.lid>.5
     },
     {
-      kicker: '完成',
-      title: '它开始自己呼吸了',
-      body: '现在它是你的了。右上角「数据」有全部指标，「笔记」有曲线；<b>拖动底部时间轴</b>可以回看任意时刻。别急着走——过几天它会自己变。',
-      cta: '完成',
-      manual: true
+      kicker:'引导完成',title:'它开始自己呼吸了',
+      body:'接下来用顶部<b>观赏 / 照料 / 研究</b>三个视角接手：观赏跟随居民，研究看趋势和日记。离开前记得点右上角<b>保存</b>。',
+      cta:'完成',manual:true
     }
   ];
 
@@ -5641,20 +5558,20 @@ function coneEdgesAt(y) {
     },
     {
       title: '第一步 · 把灯推到 80% 以上',
-      body: '点<b>台灯</b>，把光照推到 <b>80%</b> 以上。白天水草光合产氧，是瓶子里唯一能快速补氧的途径。',
-      target: '.tool[data-tool="lamp"]',
+      body: '点<b>台灯</b>，在面板里选<b>强光</b>（100%）或把亮度推到 <b>80%</b> 以上。白天水草光合产氧，是瓶子里唯一能快速补氧的途径。',
+      target: '[data-tool="lamp"]',
       check: s => s.env.lamp >= 0.8
     },
     {
       title: '第二步 · 开瓶通气',
-      body: '点右下角火漆印<b>开瓶</b>。封着的瓶子只能靠水面那一点交换，开瓶后溶氧会明显回升。',
-      target: '.seal-btn',
+      body: '点底部工具托盘最右侧的<b>开瓶</b>。封着的瓶子只能靠水面那一点交换，开瓶后溶氧会明显回升。',
+      target: '#sealBtn',
       check: s => s.env.lid < 0.5
     },
     {
       title: '第三步 · 等溶氧回到 5 以上',
-      body: '把倍率放到 <b>60×</b>，等瓶里溶氧回到 <b>5 mg/L</b> 以上。这一轮过去，它的韧性会慢慢回来。',
-      target: '.spd[data-speed="60"]',
+      body: '在右下角倍率下拉框选择 <b>60×</b>，等瓶里溶氧回到 <b>5 mg/L</b> 以上。这一轮过去，它的韧性会慢慢回来。',
+      target: '#pace',
       check: s => s.water.o2 >= 5
     },
     {
@@ -5673,7 +5590,6 @@ function coneEdgesAt(y) {
   let advancing = false;
   let focusEl = null;
   let arrowEl = null;
-  let arrowTimer = 0;
   let steps = MAIN_STEPS;
   let storeKey = KEY;
 
@@ -5702,13 +5618,15 @@ function coneEdgesAt(y) {
       if (arrowEl) arrowEl.classList.remove('show');
       return;
     }
+    const t = focusEl.getBoundingClientRect();
+    if (!t.width || !t.height || !card.offsetWidth) {
+      arrowEl?.classList.remove('show');return;
+    }
     const svg = ensureArrow();
     svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
     svg.classList.add('show');
 
     const c = card.getBoundingClientRect();
-    const t = focusEl.getBoundingClientRect();
-    if (t.width === 0 && t.height === 0) return;
 
     const tcx = t.left + t.width / 2;
     const tcy = t.top + t.height / 2;
@@ -5757,11 +5675,22 @@ function coneEdgesAt(y) {
     if (focusEl) { focusEl.classList.remove('tut-focus'); focusEl = null; }
   }
 
-  function setFocus(sel) {
-    clearFocus();
-    if (!sel) return;
-    const el = document.querySelector(sel);
-    if (el) { el.classList.add('tut-focus'); focusEl = el; }
+  function guide() {
+    const step=steps[idx], s=ECO.app.state;
+    if(!active||!step||!s||advancing) return;
+    const progress=card.querySelector('.tut-progress');
+    const text=step.progress?.(s)||'';
+    if(progress.textContent!==text) progress.textContent=text;
+    const sel=typeof step.target==='function'?step.target(s):step.target;
+    const el=sel?document.querySelector(sel):null;
+    if(focusEl!==el) {
+      clearFocus();focusEl=el;
+      if(el) {
+        el.classList.add('tut-focus');
+        if(el.closest('.ins-body')) el.scrollIntoView({block:'nearest'});
+      }
+    }
+    drawArrow();
   }
 
   function ensureCard() {
@@ -5769,9 +5698,8 @@ function coneEdgesAt(y) {
     card = document.createElement('div');
     card.className = 'tut-card';
     card.innerHTML =
-      '<i class="tut-tape"></i>' +
       '<div class="tut-top"><span class="tut-kicker"></span><span class="tut-count"></span></div>' +
-      '<h3></h3><p></p>' +
+      '<div class="tut-meter"><i></i></div><h3></h3><p></p><div class="tut-progress"></div>' +
       '<div class="tut-foot"><button class="tut-skip">跳过教程</button><button class="tut-next">开始</button></div>';
     document.body.appendChild(card);
     card.querySelector('.tut-skip').addEventListener('click', () => finish(true));
@@ -5793,11 +5721,12 @@ function coneEdgesAt(y) {
     c.querySelector('p').innerHTML = st.body;
     const next = c.querySelector('.tut-next');
     next.textContent = st.cta || '下一步';
-    next.style.visibility = st.manual ? 'visible' : 'hidden';
+    next.hidden=!st.manual;
+    c.querySelector('.tut-meter i').style.width=((idx+1)*100/steps.length)+'%';
+    c.querySelector('.tut-skip').hidden=idx===steps.length-1;
     advancing = false;
     stepT0 = ECO.app && ECO.app.state ? ECO.app.state.t : 0;
-    setFocus(st.target || null);
-    requestAnimationFrame(drawArrow);
+    guide();
   }
 
   function next() {
@@ -5808,11 +5737,13 @@ function coneEdgesAt(y) {
 
   function finish(skipped) {
     active = false;
+    document.body.classList.remove('in-tutorial');
+    if(!skipped&&steps===MAIN_STEPS) {
+      ECO.app.engine.speed=60; ECO.app.engine.paused=!!ECO.app.state.alarmHit;
+    }
     clearFocus();
     if (card) card.classList.remove('show');
     if (arrowEl) arrowEl.classList.remove('show');
-    clearInterval(arrowTimer);
-    arrowTimer = 0;
     window.removeEventListener('resize', drawArrow);
     try { localStorage.setItem(storeKey, '1'); } catch (e) { /* 隐私模式 */ }
     if (ECO.app && ECO.app.toast) {
@@ -5825,12 +5756,10 @@ function coneEdgesAt(y) {
     steps = kind === 'recovery' ? RECOVERY_STEPS : MAIN_STEPS;
     storeKey = kind === 'recovery' ? REC_KEY : KEY;
     active = true;
+    document.body.classList.add('in-tutorial');
     idx = -1;
     next();
     window.addEventListener('resize', drawArrow);
-    // 目标位置基本不动，低频校正即可，避免每帧重绘整页
-    clearInterval(arrowTimer);
-    arrowTimer = setInterval(() => { if (active) drawArrow(); }, 400);
   }
 
   /* 第一次失稳时调用；只出现一次 */
@@ -5845,10 +5774,14 @@ function coneEdgesAt(y) {
     if (!active || advancing) return;
     const st = steps[idx];
     if (!st || st.manual) return;
+    guide();
     if (st.check(state, { t0: stepT0, engine })) {
+      if(st.pause) {engine.paused=true;engine.speed=60;}
       advancing = true;
+      clearFocus();drawArrow();
+      document.querySelector('.inst-close')?.click();
       if (card) card.classList.add('ok');
-      setTimeout(() => { if (active) next(); }, 750);
+      setTimeout(() => { if (active) next(); }, 420);
     }
   }
 
@@ -6397,9 +6330,9 @@ function coneEdgesAt(y) {
     const s=S.createState(20261211);
     s.t=dawn; s.env.lid=0; s.env.lamp=.6; s.scape=[];
     for(const {id,x} of plan) {
-      if(plant(id)||decor(id)) s.scape.push({id,x});
-      if(plant(id)) S.addFlora(s,id,id==='moss'?5:8);
-      else if(!decor(id)) {
+      if(decor(id)) s.scape.push({id,x});
+      else if(plant(id)) S.addFlora(s,id,id==='moss'?5:8,x);
+      else {
         S.addAnimal(s,id,1);
         s.animals.at(-1).release=x;
       }
@@ -6629,6 +6562,8 @@ function coneEdgesAt(y) {
     try {
       const data=JSON.parse(localStorage.getItem(slot));
       if(!data || data.state.version!==4 || !Array.isArray(data.state.animals)) return null;
+      S.restorePlants(data.state);
+      for(const snap of data.snaps) S.restorePlants(snap.state);
       const e=ECO.engine.create(data.state);
       e.hist=data.hist; e.snaps=data.snaps; e.logs=data.logs;
       e.speed=data.speed||60; e.paused=true;
@@ -6839,8 +6774,9 @@ function coneEdgesAt(y) {
       const id=material, at=clamp(Math.round(x),-130,130);
       if(plant(id)||decor(id)) {
         if(draft.scape.length>=24) { q('#garden p').textContent='已有 24 处景物，先移除一些。';return; }
-        remember(); draft.scape.push({id,x:at});
-        if(plant(id)) S.addFlora(draft,id,id==='moss'?5:8);
+        remember();
+        if(plant(id)) S.addFlora(draft,id,id==='moss'?5:8,at);
+        else draft.scape.push({id,x:at});
       } else {
         if(draft.animals.length>=40) { q('#garden p').textContent='居民已达 40 只，请先移出一些。';return; }
         remember(); S.addAnimal(draft,id,1); draft.animals.at(-1).release=at;
@@ -6924,6 +6860,7 @@ function coneEdgesAt(y) {
         if(!pointer.moved && Math.abs(dx)<2) return;
         if(!pointer.moved) { remember();pointer.moved=true; }
         const item=draft.scape[current];
+        delete item.auto;
         item.initialX??=pointer.anchor;
         item.x=clamp(Math.round(pointer.anchor+dx/(R.view.cam.z*R.scale)),-130,130);
         positionRoots(); return;
@@ -7320,6 +7257,8 @@ function coneEdgesAt(y) {
     S.addFlora(s, 'moss', 12);
     S.addFlora(s, 'chlorella', 0.9);
     S.addFlora(s, 'duckweed', 1.1);
+    // 只复用新版布景的锚点，不改变示例原有的生物量和物种配比。
+    s.scape = ECO.tides.layout('grove').filter(p=>ECO.tides.plant(p.id)||ECO.tides.decor(p.id));
     S.addAnimal(s, 'shrimp', 7);
     S.addAnimal(s, 'snail', 3);
     S.addAnimal(s, 'fish', 2);
@@ -7438,7 +7377,7 @@ function coneEdgesAt(y) {
 
     state = startEmpty ? makeEmpty() : makeDemo();
     engine = E.create(state);
-    engine.speed = startEmpty ? 0 : 600;
+    engine.speed = startEmpty ? 60 : 600;
     engine.paused = startEmpty;
 
     if (sandbox) {
@@ -7450,7 +7389,8 @@ function coneEdgesAt(y) {
         engine.logs.push({ t:state.t, type:'seed', text:'溪谷初醒。自由观察从这里开始。' });
       } else toast('已恢复主瓶，选择时间倍率继续');
     } else if (startEmpty) {
-      engine.logs.unshift({ t: 0, type: 'seed', day: 0, text: '一只空的生态瓶：水、砂，什么都没有。' });
+      state.scape=[];
+      engine.logs.unshift({ t: state.t, type: 'seed', day: 0, text: '一只空的生态瓶：水、砂，什么都没有。' });
     } else {
       const was = engine.paused;
       engine.paused = true;
@@ -7464,7 +7404,7 @@ function coneEdgesAt(y) {
     }
 
     bindUI();
-    if (sandbox) enterFree();
+    if (!playTides) enterFree();
     if (playTides) {
       trial = ECO.tides.mount(next => {
         engine = next; state = next.state;
@@ -7526,7 +7466,6 @@ function coneEdgesAt(y) {
         }
       }, 120);
     }
-    if (!SHOT && !playTides && !sandbox) setTimeout(() => toast('点左下角喇叭开启声景 · 右下角封口'), 2200);
     requestAnimationFrame(loop);
   }
 
@@ -7570,7 +7509,7 @@ function coneEdgesAt(y) {
         hudAcc = 0;
         updateHUD();
         instEl?.refresh();
-        try { ECO.tutorial.tick(state, engine); } catch (e) { /* ignore */ }
+    if(!free?.draft&&!APP.review) ECO.tutorial.tick(state,engine);
         if (!trial && !free?.draft && !APP.review) { checkAlarm(); checkPulse(); }
       }
 
@@ -8542,7 +8481,7 @@ function coneEdgesAt(y) {
   function redrawCharts() {
     for(const cv of document.querySelectorAll('#nbChart,.fc-canvas,#chartModalCanvas')) {
       cv.hoverFraction=null;
-      if(cv.offsetWidth && !cv.closest('.chart-modal:not(.show)')) drawChart(cv);
+      if(!cv.closest('.chart-modal:not(.show)')) drawChart(cv);
     }
   }
 
@@ -8571,6 +8510,8 @@ function coneEdgesAt(y) {
 
   function drawChart(cv) {
     if (!cv) return;
+    const hist=chartHistory(),view=chartView(hist);
+    syncChart(cv,view&&CHART.zoom?.end!=null?hist.findLast(d=>d.t<=view.t1):hist.at(-1));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
@@ -8580,8 +8521,6 @@ function coneEdgesAt(y) {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
 
-    const hist=chartHistory(),view=chartView(hist);
-    syncChart(cv,view&&CHART.zoom?.end!=null?hist.findLast(d=>d.t<=view.t1):hist.at(-1));
     if (!view) {
       c.fillStyle='#665336';c.font='13px sans-serif';c.textAlign='center';
       c.fillText('等待下一次采样 · 每 10 模拟分钟记录一次',w/2,h/2,w-15);return;

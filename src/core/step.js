@@ -505,6 +505,10 @@
       if (!isFinite(s.flora[id])) { delete s.flora[id]; continue; }
       if (s.flora[id] < 0) s.flora[id] = 0;
     }
+    if(s.scape) for(let i=s.scape.length-1;i>=0;i--) {
+      const id=s.scape[i].id;
+      if(SPECIES[id]?.sub==='plant' && !s.flora[id]) s.scape.splice(i,1);
+    }
     for (const a of s.animals) {
       if (!isFinite(a.carb) || a.carb < 0) a.carb = (SPECIES[a.sp] ? SPECIES[a.sp].mass : 0.3) * 90;
       if (!isFinite(a.health)) a.health = 50;

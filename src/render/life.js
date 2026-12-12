@@ -77,75 +77,6 @@
     }
   }
 
-  function plantCeratophyllum(ctx, state, t, L, amount, back) {
-    const g = geom(L);
-    const n = back ? 4 : clamp(Math.round(3 + amount / 6), 3, 9);
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (let i = 0; i < n; i++) {
-      const seed = i * 7.31 + (back ? 40 : 0);
-      const u = (i / Math.max(1, n - 1) - 0.5) * 0.86 + (rnd(seed) - 0.5) * 0.06;
-      const baseY = g.y(0.995);
-      const h = (0.34 + rnd(seed * 2.1) * 0.55) * g.h * (0.75 + Math.min(1, amount / 28) * 0.4);
-      const lean = (rnd(seed * 3.3) - 0.5) * 0.16;
-      const sway = Math.sin(t * 0.42 + i * 1.7) * 0.022;
-      const topX = g.x(u + lean + sway);
-      const topY = baseY - h;
-      const bx = g.x(u), by0 = baseY;
-
-      ctx.beginPath();
-      ctx.moveTo(bx, by0);
-      ctx.bezierCurveTo(
-        bx + lean * 40, baseY - h * 0.35,
-        bx + lean * 70 + Math.sin(t * 0.4 + i) * 7, baseY - h * 0.72,
-        topX, topY
-      );
-      ctx.strokeStyle = back ? 'rgba(30,52,24,0.55)' : 'rgba(52,82,34,0.92)';
-      ctx.lineWidth = back ? 1.2 : 1.7;
-      ctx.stroke();
-
-      const nodes = Math.max(3, Math.floor(h / 15));
-      for (let k = 1; k < nodes; k++) {
-        const v = k / nodes;
-        const nx = bx + lean * 70 * v + Math.sin(t * 0.4 + i + v * 2.2) * 7 * v;
-        const ny = baseY - h * v;
-        const spread = (9 + Math.sin(v * Math.PI) * 9) * (0.85 + rnd(seed + k) * 0.35);
-        for (let s = 0; s < 4; s++) {
-          const side = s % 2 === 0 ? -1 : 1;
-          const tier = s < 2 ? 0 : 1;
-          const base = side > 0 ? -0.58 : Math.PI + 0.58;
-          const ang = base + (tier ? -0.16 : 0.14) + Math.sin(t * 0.9 + k + i) * 0.10;
-          const len = spread * (1.0 + rnd(seed * 3 + k * 7 + s) * 0.55) * (tier ? 0.82 : 1);
-          const col = back
-            ? `rgba(30,50,24,${0.30 - v * 0.1})`
-            : `rgba(${54 + k % 4 * 6},${88 + k % 3 * 5},${34},${0.62 - v * 0.18})`;
-          leafShape(ctx, nx, ny, len, ang, side * 3.2, 1.7 + (1 - v) * 0.7, col,
-            back ? null : 'rgba(96,126,58,0.25)');
-        }
-      }
-    }
-    ctx.restore();
-  }
-
-  function plantMoss(ctx, state, t, L, amount) {
-    const g = geom(L);
-    const n = clamp(Math.round(6 + amount * 1.4), 6, 48);
-    for (let i = 0; i < n; i++) {
-      const u = (rnd(i * 5.1) - 0.5) * 0.84;
-      const v = 0.84 + rnd(i * 2.3) * 0.14;
-      const x = g.x(u), y = g.y(v);
-      const r = 2 + rnd(i * 7) * 3.2;
-      const sway = Math.sin(t * 0.7 + i) * 0.7;
-      ctx.fillStyle = `rgba(${46 + i % 4 * 6},${74 + i % 5 * 5},${34},${0.55 + rnd(i) * 0.2})`;
-      ctx.beginPath();
-      ctx.ellipse(x + sway, y, r * 1.3, r * 0.85, rnd(i * 9) * 3, 0, 6.28);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(24,38,20,0.35)';
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-    }
-  }
-
   function plantFloat(ctx, state, t, L, amount) {
     const { cx, bw, waterY } = L;
     const n = clamp(Math.round(2 + amount * 0.6), 2, 9);
@@ -174,7 +105,8 @@
     return {x:L.cx+x,y:L.subY+11+4*Math.sin(x*.045)+6*Math.sin(x*.013+1)};
   }
   function drawScape(c, state, t, L) {
-    const items = state.scape, parts = new Set();
+    const items = state.scape, counts = {};
+    for(const p of items) counts[p.id]=(counts[p.id]||0)+1;
     for (const {id, x, flip, size=1, initialX=x} of items) {
       const seed = Math.abs(initialX) + 7;
       const pos=rootPosition(L,x);
@@ -199,8 +131,7 @@
           }
         }
       } else {
-        parts.add(id);
-        const amount=(state.flora[id]||0)/items.filter(p=>p.id===id).length;
+        const amount=(state.flora[id]||0)/counts[id];
         if(amount>.05) {
           const moss=id==='moss', h=moss?30:165+rnd(seed)*103;
           const growth=clamp(Math.sqrt(amount/(moss?5:8)),.12,1.23);
@@ -221,18 +152,12 @@
       }
       c.restore();
     }
-    return parts;
   }
 
   function drawFlora(ctx, state, t, L) {
     if (!state) return;
     const f = state.flora;
-    const placed = state.scape && drawScape(ctx,state,t,L);
-    if (!placed?.has('ceratophyllum') && (f.ceratophyllum || 0) > 0.05) {
-      plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, true);
-      plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, false);
-    }
-    if (!placed?.has('moss') && (f.moss || 0) > 0.05) plantMoss(ctx, state, t, L, f.moss);
+    if (state.scape?.length) drawScape(ctx,state,t,L);
     if ((f.duckweed || 0) > 0.05) plantFloat(ctx, state, t, L, f.duckweed);
     if ((f.hyacinth || 0) > 0.05) plantFloat(ctx, state, t, L, f.hyacinth * 1.6);
   }

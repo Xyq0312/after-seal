@@ -11,9 +11,9 @@
     const s=S.createState(20261211);
     s.t=dawn; s.env.lid=0; s.env.lamp=.6; s.scape=[];
     for(const {id,x} of plan) {
-      if(plant(id)||decor(id)) s.scape.push({id,x});
-      if(plant(id)) S.addFlora(s,id,id==='moss'?5:8);
-      else if(!decor(id)) {
+      if(decor(id)) s.scape.push({id,x});
+      else if(plant(id)) S.addFlora(s,id,id==='moss'?5:8,x);
+      else {
         S.addAnimal(s,id,1);
         s.animals.at(-1).release=x;
       }

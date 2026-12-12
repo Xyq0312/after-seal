@@ -88,6 +88,53 @@ async function main() {
     return r.result.value;
   };
 
+  if(frames[0]==='--entries') {
+    const assert=require('node:assert/strict');
+    const click=async sel=>{
+      const p=await evalJS(`(()=>{const el=document.querySelector('${sel}');if(!el)return null;const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return el.contains(document.elementFromPoint(x,y))?{x,y}:null;})()`);
+      if(!p) assert.fail('控件不可点：'+sel+'，覆盖层：'+await evalJS(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,130)})()`));
+      for(const type of ['mousePressed','mouseReleased']) await c.send('Input.dispatchMouseEvent',{type,...p,button:'left',clickCount:1});
+      await sleep(240);
+    };
+    const waitFor=async(expr,ms=3200)=>{
+      const end=Date.now()+ms;
+      while(Date.now()<end){if(await evalJS(expr))return;await sleep(120);}
+      assert.fail('未进入预期步骤：'+expr+' '+await evalJS(`document.querySelector('.tut-card h3')?.textContent`));
+    };
+    const focus=sel=>waitFor(`!!document.querySelector('${sel}.tut-focus')`);
+    try {
+      for(const act of ['demo','tutorial']) {
+        await c.send('Page.navigate',{url:INDEX+'?intro=16'});await sleep(800);
+        await click(`[data-act=${act}]`);await sleep(470);
+        assert.ok(await evalJS(`document.body.classList.contains('free-mode') && document.querySelector('#freeView') && document.querySelector('#pace') && document.querySelector('#tools #sealBtn')`),act+' 未挂载新版界面');
+        if(act==='demo') {
+          assert.ok(await evalJS('ECO.app.state.t>=691200 && ECO.app.state.animals.length>0 && !ECO.tutorial.active'));
+          await click('[data-tool=scape]');await click('[data-edit=cancel]');
+          await click('[data-mode=study]');await sleep(400);await click('[data-page=data]');
+          assert.ok(await evalJS(`!!document.querySelector('.data-table')`)); continue;
+        }
+        assert.ok(await evalJS(`ECO.tutorial.active && !ECO.app.state.animals.length && ECO.app.engine.paused`));
+        await click('.tut-next');await focus('[data-tool=lamp]');await click('[data-tool=lamp]');await click('[data-preset="65"]');
+        await focus('.fv-extras');await click('.fv-extras');await focus('[data-tool=tweezer]');await click('[data-tool=tweezer]');
+        await focus('[data-add=ceratophyllum]');await click('[data-add=ceratophyllum]');await click('[data-add=ceratophyllum]');
+        assert.ok(await evalJS(`ECO.app.state.flora.ceratophyllum===18 && ECO.app.state.scape.filter(p=>p.id==='ceratophyllum').length===2`),'教程的两份金鱼藻应各有一个新版造景点');
+        await focus('[data-add=snail]');await click('[data-add=snail]');await click('[data-add=snail]');
+        await focus('[data-tool=feed]');await click('[data-tool=feed]');
+        const p=await evalJS('ECO.render.toScreen(782,430)');
+        assert.equal(await evalJS(`(()=>{const el=document.elementFromPoint(${p.x},${p.y});return el.id||el.outerHTML.slice(0,80)})()`),'scene','投食区域被覆盖');
+        for(const type of ['mousePressed','mouseReleased']) await c.send('Input.dispatchMouseEvent',{type,...p,button:'left',clickCount:1});
+        await focus('#pace');await evalJS(`const paceInput=document.querySelector('#pace');paceInput.value='21600';paceInput.dispatchEvent(new Event('change'))`);
+        await waitFor(`!!document.querySelector('.fv-extras.tut-focus')`,23000);
+        assert.ok(await evalJS('ECO.app.engine.paused && ECO.app.state.t>=199800'));
+        assert.ok(await evalJS(`ECO.app.engine.snaps.at(-1).state.scape.filter(p=>p.id==='ceratophyllum').length===2`),'快照保留新版水草');
+        await click('.fv-extras');await click('[data-tool=tweezer]');await focus('[data-add=fish]');await click('[data-add=fish]');
+        await focus('#sealBtn');await click('#sealBtn');await waitFor(`!!document.querySelector('.tut-next') && document.querySelector('.tut-next').textContent==='完成'`);
+        await click('.tut-next');assert.ok(await evalJS(`!ECO.tutorial.active && !ECO.app.engine.paused && ECO.app.state.env.lid===1 && !document.querySelector('#errbox')`));
+      }
+      console.log('稳态示例与完整新手引导通过',VW,VH);
+    } finally {c.close();proc.kill();}
+    return;
+  }
   if(frames[0]==='--restart') {
     const assert=require('node:assert/strict');
     const click=sel=>evalJS(`document.querySelector('${sel}').click()`);

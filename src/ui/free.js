@@ -11,6 +11,8 @@
     try {
       const data=JSON.parse(localStorage.getItem(slot));
       if(!data || data.state.version!==4 || !Array.isArray(data.state.animals)) return null;
+      S.restorePlants(data.state);
+      for(const snap of data.snaps) S.restorePlants(snap.state);
       const e=ECO.engine.create(data.state);
       e.hist=data.hist; e.snaps=data.snaps; e.logs=data.logs;
       e.speed=data.speed||60; e.paused=true;
@@ -221,8 +223,9 @@
       const id=material, at=clamp(Math.round(x),-130,130);
       if(plant(id)||decor(id)) {
         if(draft.scape.length>=24) { q('#garden p').textContent='已有 24 处景物，先移除一些。';return; }
-        remember(); draft.scape.push({id,x:at});
-        if(plant(id)) S.addFlora(draft,id,id==='moss'?5:8);
+        remember();
+        if(plant(id)) S.addFlora(draft,id,id==='moss'?5:8,at);
+        else draft.scape.push({id,x:at});
       } else {
         if(draft.animals.length>=40) { q('#garden p').textContent='居民已达 40 只，请先移出一些。';return; }
         remember(); S.addAnimal(draft,id,1); draft.animals.at(-1).release=at;
@@ -306,6 +309,7 @@
         if(!pointer.moved && Math.abs(dx)<2) return;
         if(!pointer.moved) { remember();pointer.moved=true; }
         const item=draft.scape[current];
+        delete item.auto;
         item.initialX??=pointer.anchor;
         item.x=clamp(Math.round(pointer.anchor+dx/(R.view.cam.z*R.scale)),-130,130);
         positionRoots(); return;

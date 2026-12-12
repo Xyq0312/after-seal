@@ -203,7 +203,7 @@ body.quiet > :is(.hud,.tools,.timeline,.side,.seal-btn,.float-chart,.sound-btn,.
   .free-mode .tl-speed {gap:3px}
   .free-mode .tl-speed :is(.spd,#pace,#toDawn) {padding:.52em .62em}
   .free-mode :is(.sound-btn,.chart-btn) {bottom:calc(var(--rail) + 84px)}
-  .free-mode:has(.tools.expanded) :is(.sound-btn,.chart-btn,.fv-zoom) {display:none}
+  .free-mode:has(.tools.expanded) :is(.sound-btn,.chart-btn),.free-mode:has(.tools.expanded) #freeView .fv-zoom {display:none}
   .free-mode .notebook {top:40vh;bottom:var(--rail);width:100vw}
   .free-mode .nb-head {padding:.2em 1em .1em 1.5em}
   .free-mode .research-pages {margin:0 1em}
