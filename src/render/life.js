@@ -9,6 +9,8 @@
   const SP = ECO.params.SPECIES;
 
   const motion = new Map();
+  let meal = null;
+  function feedAt(x) { meal={x,start:performance.now()}; }
   let bubbles = [];
   let spawnAcc = 0;
 
@@ -26,7 +28,7 @@
       const isFish = a.sp === 'fish';
       const isShrimp = a.sp === 'shrimp' || a.sp === 'dragonfly';
       m = {
-        x: (h1 - 0.5) * 0.62,
+        x: a.release == null ? (h1 - 0.5) * 0.62 : a.release / (L.bw * .86),
         y: isFish ? 0.16 + h2 * 0.42 : isShrimp ? 0.78 + h2 * 0.16 : 0.88 + h2 * 0.06,
         vx: (rnd(a.uid) - 0.5) * 0.02,
         vy: 0,
@@ -167,20 +169,76 @@
     }
   }
 
+  // Anchors are horizontal offsets from the bottle centre, not screen pixels.
+  function rootPosition(L,x) {
+    return {x:L.cx+x,y:L.subY+11+4*Math.sin(x*.045)+6*Math.sin(x*.013+1)};
+  }
+  function drawScape(c, state, t, L) {
+    const items = state.scape, parts = new Set();
+    for (const {id, x, flip, size=1, initialX=x} of items) {
+      const seed = Math.abs(initialX) + 7;
+      const pos=rootPosition(L,x);
+      c.save(); c.translate(pos.x,pos.y);
+      c.scale((initialX > 0 ? -1 : 1)*(flip?-1:1)*size,size);
+      if (id === 'rock') {
+        const s = .75 + rnd(seed) * .64;
+        c.scale(s,s);
+        const stone=c.createLinearGradient(0,-43,0,2);
+        stone.addColorStop(0,'#a0a790'); stone.addColorStop(.35,'#69726b'); stone.addColorStop(1,'#25353a');
+        c.fillStyle='#101e22aa'; c.beginPath(); c.ellipse(0,0,44,6,0,0,6.29); c.fill();
+        c.fillStyle=stone; c.fill(new Path2D('M-38 0L-31 -23L-10 -41L12 -37L31 -20L39 -2Q7 6 -38 0'));
+        c.fillStyle='#15252a65'; c.fill(new Path2D('M-38 0L-31 -23L-10 -41L-16 -20L-6 -13L-10 1Z M12 -37L31 -20L39 -2L21 -9Z'));
+        c.fillStyle='#e6e3b945'; c.fill(new Path2D('M-31 -23L-10 -41L12 -37L0 -35L-10 -36Z'));
+        for(let i=0;i<32;i++) { c.fillStyle=i%2?'#afc49055':'#182b3144'; c.fillRect(rnd(seed+i)*32-16,-rnd(i*3)*28-3,2.6,1); }
+      } else if (id === 'wood') {
+        c.lineCap='round'; c.lineJoin='round';
+        for(const [d,w] of [['M-24 1 Q-9 -31 16 -33 Q39 -36 47 -75 L78 -112',13],['M-8 -19 Q12 -59 3 -83 L10 -108',6],['M39 -56 Q69 -64 84 -84',4],['M-25 1 L-49 -3 M-15 -3 Q1 -17 24 -1',6]]) {
+          const branch=new Path2D(d);
+          for(const [ink,width] of [['#291d19',w+3],['#69432b',w],['#aa794444',w*.42],['#ecba764d',.8]]) {
+            c.strokeStyle=ink; c.lineWidth=width; c.stroke(branch);
+          }
+        }
+      } else {
+        parts.add(id);
+        const amount=(state.flora[id]||0)/items.filter(p=>p.id===id).length;
+        if(amount>.05) {
+          const moss=id==='moss', h=moss?30:165+rnd(seed)*103;
+          const growth=clamp(Math.sqrt(amount/(moss?5:8)),.12,1.23);
+          c.scale(1,growth);
+          for(let j=0;j<(moss?21:4);j++) {
+            const base=moss?j*3-30:j*7-11, height=h*(.52+.48*rnd(seed+j*18));
+            c.save(); c.translate(base,0); c.rotate(base*.012+Math.sin(t*.73+seed+j)*.041);
+            const g=c.createLinearGradient(0,0,0,-height);
+            g.addColorStop(0,'#1c4136'); g.addColorStop(.58,moss?'#719649':'#42815c'); g.addColorStop(1,moss?'#aecf75':'#b4d782');
+            c.fillStyle=g; c.fillRect(-.9,-height,1.8,height);
+            for(let y=0;y<height;y+=moss?4:9) for(const sign of [-1,1]) {
+              const v=y/height, len=(moss?10:24)*(1-.55*v)*(.65+rnd(seed+y+sign)*.6);
+              leafShape(c,0,-y,len,-1.57+sign*(.7+.5*(1-v)),sign*2.6,moss?2.6:4.2,g,'#f5edb446');
+            }
+            c.restore();
+          }
+        }
+      }
+      c.restore();
+    }
+    return parts;
+  }
+
   function drawFlora(ctx, state, t, L) {
     if (!state) return;
     const f = state.flora;
-    if ((f.ceratophyllum || 0) > 0.05) {
+    const placed = state.scape && drawScape(ctx,state,t,L);
+    if (!placed?.has('ceratophyllum') && (f.ceratophyllum || 0) > 0.05) {
       plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, true);
       plantCeratophyllum(ctx, state, t, L, f.ceratophyllum, false);
     }
-    if ((f.moss || 0) > 0.05) plantMoss(ctx, state, t, L, f.moss);
+    if (!placed?.has('moss') && (f.moss || 0) > 0.05) plantMoss(ctx, state, t, L, f.moss);
     if ((f.duckweed || 0) > 0.05) plantFloat(ctx, state, t, L, f.duckweed);
     if ((f.hyacinth || 0) > 0.05) plantFloat(ctx, state, t, L, f.hyacinth * 1.6);
   }
 
   /* ================= 行为 ================= */
-  function wander(a, m, dt, L, now) {
+  function wander(a, m, dt, L, state) {
     const isFish = a.sp === 'fish';
     const isShrimp = a.sp === 'shrimp' || a.sp === 'dragonfly';
     m.t -= dt;
@@ -191,15 +249,22 @@
         ? 0.12 + Math.random() * 0.46
         : isShrimp ? 0.76 + Math.random() * 0.18 : 0.86 + Math.random() * 0.08;
     }
-    const dx = m.tx - m.x, dy = m.ty - m.y;
+    const shallow=isFish && state.water.o2<3.6;
+    const seeking=meal && !shallow && (isFish || isShrimp);
+    const tx=seeking?clamp(meal.x/(L.bw*.86)+.032*Math.sin(a.uid*17),-.43,.43):m.tx;
+    const dark=!state.env.alwaysOn && ECO.chem.dayLight(state.t/3600%24,state.env.photoperiod)===0;
+    const resting=dark&&!seeking&&!shallow;
+    const ty=shallow?.08:seeking?(isFish?clamp(meal.depth,.12,.57):.86):resting&&isFish?.52:m.ty;
+    m.behavior=shallow?'溶氧偏低，正靠近水面。':seeking?'正向饲料落点靠近。':resting?'光照减弱，活动放缓。':null;
+    const dx = tx - m.x, dy = ty - m.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const speed = m.speed * (1 + (a.health < 50 ? -0.4 : 0));
+    const speed = m.speed * (a.health<50?.6:1) * (resting?.32:1) * (seeking||shallow?14*Math.min(1,dist*10):isFish&&state.scape?3:1);
     m.vx += (dx / dist) * speed * dt * 2.2;
     m.vy += (dy / dist) * speed * dt * 2.2;
     m.vx *= 0.94;
     m.vy *= 0.94;
 
-    const cap = isFish ? 0.16 : 0.05;
+    const cap = isFish ? 0.19 : 0.05;
     m.vx = clamp(m.vx, -cap, cap);
     m.vy = clamp(m.vy, -cap, cap);
 
@@ -499,9 +564,13 @@
   /* ================= 统一绘制 ================= */
   function drawAnimals(ctx, state, t, L, dt) {
     const g = geom(L);
+    if (motion.size > state.animals.length) {
+      const live = new Set(state.animals.map(a=>a.uid));
+      for (const id of motion.keys()) if (!live.has(id)) motion.delete(id);
+    }
     for (const a of state.animals) {
       const m = ensure(a, L);
-      wander(a, m, dt, L, t);
+      wander(a, m, dt, L, state);
       const x = g.x(m.x);
       const y = g.y(clamp(m.y, 0.04, 0.98));
       const depth = clamp((y - L.waterY) / (L.subY - L.waterY), 0, 1);
@@ -605,10 +674,31 @@
     const dt = 0.016;
     drawFlora(ctx, state, t, L);
     drawDetritus(ctx, state, L);
+    if(meal) {
+      const age=(performance.now()-meal.start)/1000;
+      if(age>=6 || !state.pools.feed || ECO.app.review) meal=null;
+      else {
+        meal.depth=Math.min(.95,age*.16);
+        ctx.save();ctx.globalAlpha=Math.min(1,6-age);
+        for(let i=0;i<15;i++) {
+          const x=L.cx+meal.x+Math.sin(i*2.4+age*.82)*(6+i*1.3);
+          const y=L.waterY+4+(L.subY-L.waterY)*meal.depth*(.71+i*.02);
+          ctx.beginPath();ctx.ellipse(x,y,1.2+i%3*.46,1.2,i+age,0,6.29);
+          ctx.fillStyle=i%2?'#ffcb71':'#c88a42';ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
     if (state) drawAnimals(ctx, state, t, L, dt);
     updateBubbles(state, t, L, dt);
     drawBubbles(ctx, t);
   }
 
-  ECO.life = { draw };
+  function position(uid) {
+    const m=motion.get(uid);
+    if(!m) return null;
+    const g=geom(ECO.render.layout);
+    return ECO.render.toScreen(g.x(m.x),g.y(clamp(m.y,.04,.98)));
+  }
+  ECO.life = { draw, position, rootPosition, feedAt, behavior:uid=>motion.get(uid)?.behavior };
 })(typeof window !== 'undefined' ? window : globalThis);

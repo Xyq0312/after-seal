@@ -1,0 +1,55 @@
+/* 黄铜器械架与值夜簿围绕同一只可交互的瓶子。 */
+.playing-tides > :is(.hud,.side,.tools,.timeline,.seal-btn,.chart-btn,.reset-btn,.float-chart,.sound-btn,.notebook) {display:none}
+.playing-tides #scene {touch-action:none;cursor:crosshair}
+#tides:not([data-phase=build])::before {content:'';position:absolute;inset:0;background:#021839;opacity:var(--night,0);transition:opacity .15s}
+#tides {position:fixed;inset:0;z-index:22;pointer-events:none;--u:min(1vw,1.7vh);font:clamp(13px,1.08vw,21px)/1.55 'Microsoft YaHei',sans-serif;color:#eae2cc;background:linear-gradient(90deg,#091714de,transparent 37%,transparent 63%,#100e0ad9)}
+#tides section {position:absolute;top:50%;transform:translateY(-50%);width:26%;max-height:94vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#9c8159 transparent;pointer-events:auto;padding:.45em}
+.ts-tray {left:4%}
+.ts-book {right:4%;background:linear-gradient(110deg,#172422ed,#121b1cec);box-shadow:0 18px 40px #0005;border-block:1px solid #c3aa755e}
+#tides .ts-book {padding:1.65em}
+#tides :is(h1,h2,h3) {font:normal 2.3em/1.24 var(--hand);color:#fff2ce;letter-spacing:.06em}
+#tides h1 {font-size:2.65em}
+#tides h3 {font:normal 1.14em var(--serif);margin:1.4em 0 .78em;color:#edc888}
+#tides p {margin:.62em 0;color:#c7cdc0;font-size:.91em;line-height:1.72}
+#tides button {font:inherit;cursor:pointer;background:none;color:inherit;border:0;padding:.5em .45em;transition:background .15s,color .15s;touch-action:manipulation}
+#tides button:hover:not(:disabled),#tides [aria-pressed=true] {color:#ffe0a1;background:#dcc4891a}
+#tides button:focus-visible {outline:2px solid var(--teal);outline-offset:-2px}
+#tides button:disabled {cursor:default;opacity:.48}
+.ts-presets,.ts-actions,.ts-levels {display:flex;align-items:center;gap:.5em;font-size:.92em}
+.ts-presets {margin:1em 0}
+#tides :is(.ts-presets,.ts-levels) button {flex:1;border:1px solid #cbb47a61;color:#eed4a3}
+#tides .ts-levels [aria-pressed=true] {border-color:#f1c474;background:#d8ad6022;color:#fff1c9}
+.ts-levels small {display:block;color:#d4c5a5;font-size:.82em}
+.ts-pieces>div {display:flex;align-items:stretch;border-bottom:1px solid #c9c69627;background:#09201d83}
+#tides [data-piece] {display:flex;flex:1;align-items:center;gap:.95em;text-align:left;cursor:grab;touch-action:none}
+#tides [data-piece] b {margin-left:auto;padding-right:.5em}
+#tides b {font:normal 1.06em var(--latin);color:#a9e6ce}
+#tides [data-remove] {min-width:2.6em;font-size:1.18em;color:#dfc390}
+#tides [data-piece] svg,.ts-ghost svg {width:1.95em;height:1.95em;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;color:#acdab9}
+#tides [data-piece=wood] svg,#tides [data-piece=fish] svg,#tides [data-piece=shrimp] svg {color:#eab582}
+#tides [data-piece=rock] svg {color:#adcfd4}
+#tides #advice {color:#a7d7c7;min-height:3.44em}
+.ts-actions span {margin-left:auto;color:#ddd0af}
+.ts-goals,.ts-days {margin:1em 0;line-height:2.05;font-size:.93em}
+.ts-goals>div,.ts-days>div {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #daca9c29}
+#tides .ts-main {width:100%;background:#e4be7d;color:#211d13;font-weight:600;padding:.85em}
+#tides .ts-main:hover:not(:disabled) {background:#ffdb93;color:#1e2119}
+#tides [data-do=free] {width:100%;font-size:.88em;color:#d6ccb9;margin-top:.64em}
+.ts-ghost {position:fixed;top:0;left:0;pointer-events:none;color:#d8c290;background:#132526;border:1px solid;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.ts-ghost.valid {background:#365f4e;border-color:#ade4cb}
+.ts-graph {width:100%;display:block;margin-top:1em;background:#0b1b1ca6;border-bottom:1px solid #a0cdb638}
+.ts-clock {margin:1.6em 0 .3em;color:#edce9a;font-family:var(--serif)}
+.ts-read {font-size:1.32em;color:#baead9}
+@media(max-aspect-ratio:113/100) {
+  #tides {font-size:clamp(12px,2.2vw,17px);background:linear-gradient(transparent 35%,#0a1919 45%)}
+  #tides section {top:44%;width:50%;height:56%;transform:none;padding:1em;overflow:auto}
+  #tides .ts-tray {left:0}
+  #tides .ts-book {right:0;padding:1em}
+  #tides :is(h1,h2) {font-size:1.62em}
+  #tides h3 {font-size:1.07em;margin-top:.8em}
+  #tides [data-piece] {gap:.3em}
+  #tides [data-piece] svg {width:1.5em;height:1.5em}
+  #tides .ts-levels button,#tides .ts-presets button {padding:.4em .12em}
+  #tides .ts-presets {gap:.15em}
+  .ts-actions {flex-wrap:wrap}
+}

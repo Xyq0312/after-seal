@@ -107,7 +107,10 @@
     const sp = SPECIES[id];
     if (!sp) return;
     for (let i = 0; i < (n == null ? 1 : n); i++) {
+      // 重新打开本地瓶子后，模块计数从头开始，不能复用已有居民的编号。
+      while (s.animals.some(a => a.uid === UID)) UID++;
       s.animals.push(makeAnimal(id, () => ECO.chem.nextRandom(s)));
+      if (UID > 1000) s._uid = Math.max(s._uid || 1000, UID - 1);
     }
   }
 

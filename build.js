@@ -35,11 +35,11 @@ if (html.includes('src="src/') || html.includes('href="src/')) {
 
 // 图片素材（intro 里用到的剪影等）：任何 src/assets/xxx.png 引用都内联成 data URI
 let assetCount = 0;
-html = html.replace(/src\/assets\/([A-Za-z0-9._-]+\.png)/g, (m, file) => {
+html = html.replace(/src\/assets\/([A-Za-z0-9._-]+\.(png|webp))/g, (m, file, type) => {
   const p = path.join(root, 'src', 'assets', file);
   if (!fs.existsSync(p)) throw new Error('missing asset ' + file);
   assetCount++;
-  return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
+  return `data:image/${type};base64,` + fs.readFileSync(p).toString('base64');
 });
 if (html.includes('src/assets/')) throw new Error('还有未内联的图片素材');
 

@@ -70,42 +70,25 @@ function coneEdgesAt(y) {
     };
   }
 
-  /* ---------------- 相机（仅供开场运镜；默认恒等） ---------------- */
+  /* 相机中心为设计坐标。房间以视口为单位，瓶子与拖动点用同一投影。 */
   function setCamera(c) {
     if (!c) {
       cam.z = 1; cam.x = DW / 2; cam.y = DH / 2;
       cam.shakeX = 0; cam.shakeY = 0;
       return;
     }
-    cam.z = c.z == null ? 1 : c.z;
-    cam.x = c.x == null ? DW / 2 : c.x;
-    cam.y = c.y == null ? DH / 2 : c.y;
+    cam.z = Math.max(1,c.z ?? 1);
+    const margin = (1-1/cam.z)/(2*scale);
+    cam.x = clamp(c.x ?? DW/2,DW/2-W*margin,DW/2+W*margin);
+    cam.y = clamp(c.y ?? DH/2,DH/2-H*margin,DH/2+H*margin);
     cam.shakeX = c.shakeX || 0;
     cam.shakeY = c.shakeY || 0;
   }
 
-  // 焦点在设计坐标下的屏幕位置
-  function camFocus() {
-    return { x: ox + cam.x * scale, y: oy + cam.y * scale };
-  }
-
-  // 屏幕坐标（CSS px）→ 显示变换。相机语义 = "看向 (cam.x, cam.y)，把它放在画面中心"
-  function screenTransform() {
-    const f = camFocus();
+  function toScreen(x,y) {
     return {
-      a: dpr * cam.z,
-      e: dpr * (W / 2 - cam.z * f.x + cam.shakeX),
-      f: dpr * (H / 2 - cam.z * f.y + cam.shakeY)
-    };
-  }
-
-  // 设计坐标（1600×900）→ 显示变换
-  function designTransform() {
-    const f = camFocus();
-    return {
-      a: dpr * scale * cam.z,
-      e: dpr * (W / 2 - cam.z * f.x + cam.shakeX),
-      f: dpr * (H / 2 - cam.z * f.y + cam.shakeY)
+      x:(x-cam.x)*scale*cam.z+W/2+cam.shakeX,
+      y:(y-cam.y)*scale*cam.z+H/2+cam.shakeY
     };
   }
 
@@ -650,14 +633,13 @@ function coneEdgesAt(y) {
     time += dt || 0.016;
     const t = time;
 
-    // 房间铺满视口
-    const scr = screenTransform();
-    ctx.setTransform(scr.a, 0, 0, scr.a, scr.e, scr.f);
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(room, 0, 0, W, H);
-    // 回到设计坐标
-    const dev = designTransform();
-    ctx.setTransform(dev.a, 0, 0, dev.a, dev.e, dev.f);
+    // 先覆盖全部物理像素，清屏和后处理不随镜头平移。
+    ctx.resetTransform();
+    ctx.fillStyle='#100d0a';ctx.fillRect(0,0,cv.width,cv.height);
+    const origin=toScreen(0,0), z=dpr*cam.z;
+    ctx.setTransform(z,0,0,z,origin.x*dpr-ox*z,origin.y*dpr-oy*z);
+    ctx.drawImage(room,0,0,W,H);
+    ctx.setTransform(z*scale,0,0,z*scale,origin.x*dpr,origin.y*dpr);
     ctx.drawImage(bg, 0, 0, DW, DH);
     drawRain(dt || 0.016);
 
@@ -685,7 +667,7 @@ function coneEdgesAt(y) {
 
     drawGlassEdge(t, state);
     drawBaseContact(t);
-    drawCork(t);
+    if (!state || state.env.lid > .5) drawCork(t);
     drawDust(t);
     drawCaustics(t, state);
     drawForeground(t);
@@ -696,7 +678,7 @@ function coneEdgesAt(y) {
     }
 
     // 后处理回到屏幕坐标，避免在超宽屏上留下设计区边界
-    ctx.setTransform(scr.a, 0, 0, scr.a, scr.e, scr.f);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
     drawGrain();
     drawVignette();
     drawLens();
@@ -1560,12 +1542,7 @@ function coneEdgesAt(y) {
   ECO.render = {
     init, resize, draw,
     DW, DH,
-    toScreen(x, y) {
-      return {
-        x: (x - cam.x) * scale * cam.z + W / 2 + cam.shakeX,
-        y: (y - cam.y) * scale * cam.z + H / 2 + cam.shakeY
-      };
-    },
+    toScreen,
     setCamera,
     get view() {
       return {

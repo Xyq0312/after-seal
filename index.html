@@ -6,6 +6,8 @@
 <title>密封之后 · AFTER SEAL</title>
 <link rel="stylesheet" href="src/ui/style.css">
 <link rel="stylesheet" href="src/ui/intro.css">
+<link rel="stylesheet" href="src/ui/tides.css">
+<link rel="stylesheet" href="src/ui/free.css">
 </head>
 <body>
 <script>
@@ -60,6 +62,14 @@ window.addEventListener('error', function (e) {
 
 <!-- 底部工具托盘 -->
 <nav class="tools" id="tools">
+  <button class="tool" data-tool="scape">
+    <svg viewBox="0 0 24 24"><path d="M2 21h20M11 20C12 12 6 8 3 10Q4 16 11 16M11 14Q11 3 21 3Q21 12 11 14M11 15l6-8M15 21l2-4 3 1 1 3"/></svg>
+    <span>造景</span>
+  </button>
+  <button class="tool" data-tool="feed">
+    <svg viewBox="0 0 24 24"><path d="M5 3h14l-2 9H7L5 3ZM7 6h10M9 12v2h6v-2"/><circle cx="10" cy="18" r="1"/><circle cx="15" cy="20" r="1"/><circle cx="6" cy="21" r=".6"/></svg>
+    <span>投食</span>
+  </button>
   <button class="tool" data-tool="lamp">
     <svg viewBox="0 0 24 24"><path d="M4 9h9l3-3v12l-3-3H4z"/><path d="M18 8v8"/></svg>
     <span>台灯</span>
@@ -102,7 +112,7 @@ window.addEventListener('error', function (e) {
     <button class="spd" data-speed="60">60×</button>
     <button class="spd" data-speed="600">600×</button>
     <button class="spd" data-speed="3600">1h/s</button>
-    <button class="spd active" data-speed="21600">1d/s</button>
+    <button class="spd active" data-speed="21600">6h/s</button>
   </div>
 </footer>
 
@@ -135,6 +145,8 @@ window.addEventListener('error', function (e) {
 <script src="src/audio/sound.js"></script>
 <script src="src/ui/tutorial.js"></script>
 <script src="src/ui/intro.js"></script>
+<script src="src/ui/tides.js"></script>
+<script src="src/ui/free.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

@@ -10,7 +10,8 @@
   let state, engine, last = 0, hudAcc = 0, toastEl = null, shotFrames = -1;
   let instEl = null, probeEl = null, alarmEl = null, alarmShown = null;
   let probeHideTimer = null, probeMoveAcc = 0;
-  let branch = null;
+  let branch = null, trial = null, free = null;
+  let dawnRun = null;
   const SHOT = /[?&]shot/.test(location.search);
   const APP = {
     tool: null, sealed: false, lens: false,
@@ -19,7 +20,7 @@
     panel: null, dataAcc: 0
   };
 
-  function viewState() { return APP.review || state; }
+  function viewState() { return APP.review || free?.draft || state; }
 
   function applyScale() {
     const s = Math.max(0.62, Math.min(2.4, Math.min(window.innerWidth / 1600, window.innerHeight / 900)));
@@ -102,7 +103,7 @@
     window.addEventListener('resize', () => {
       applyScale();
       if (instEl) placeInstrument(instEl);
-      if (state) R.draw(state, 0.016);
+      if (state) R.draw(viewState(), 0.016);
     });
 
     // 开场：寄生在现有渲染管线上的一层"导演层"，播完才进主界面
@@ -128,20 +129,58 @@
   }
 
   /* 开场之后：原本的启动流程（顺序不变，测试钩子不受影响） */
+  function enterFree() {
+    const dawnButton=document.createElement('button');
+    dawnButton.id='toDawn'; dawnButton.textContent='到清晨';dawnButton.title='加速到下一次 06:00，遇到告警会提前停止';
+    document.querySelector('.tl-speed').append(dawnButton);
+    dawnButton.onclick=()=>{
+      if(free.draft||state.alarmHit) return;
+      if(dawnRun) { engine.paused=true; endDawn(); return; }
+      if(APP.review) clearReview();
+      const target=(Math.floor((state.t-21600)/86400)+1)*86400+21600;
+      dawnRun={target,previous:engine.speed||60};
+      engine.speed=21600; engine.paused=false; dawnButton.textContent='停止';
+    };
+    APP.sealed = state.env.lid > .5;
+    syncTools();
+    $('sealBtn').classList.toggle('sealed', APP.sealed);
+    $('sealBtn').querySelector('span').textContent = APP.sealed ? '开瓶' : '封口';
+    $('sealBtn').querySelector('i').textContent = APP.sealed ? 'UNSEAL' : 'SEAL';
+    free = ECO.free.mount(engine, APP, () => {
+      document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
+      APP.tool = null; APP.lens = false;
+      document.body.classList.remove('lens-on'); closeInstrument();
+    });
+  }
+  function endDawn() {
+    if(!dawnRun) return;
+    engine.speed=dawnRun.previous; dawnRun=null;
+    $('toDawn').textContent='到清晨';
+  }
   function startApp(choice) {
     const params = new URLSearchParams(location.search);
     const forceDemo = params.has('demo') || params.has('shot') || choice === 'demo';
-    const forceTut = params.has('tut') || choice === 'new';
+    const playTides = choice === 'new';
+    const sandbox = choice === 'free' || choice === 'resume';
+    const forceTut = params.has('tut') || choice === 'tutorial' || playTides;
     let seen = false;
     try { seen = localStorage.getItem('eco.tutorial.v1') === '1'; } catch (e) { /* ignore */ }
-    const startEmpty = forceTut || (!forceDemo && !seen);
+    const startEmpty = sandbox || forceTut || (!forceDemo && !seen);
 
     state = startEmpty ? makeEmpty() : makeDemo();
     engine = E.create(state);
     engine.speed = startEmpty ? 0 : 600;
     engine.paused = startEmpty;
 
-    if (startEmpty) {
+    if (sandbox) {
+      const saved = choice === 'resume' && ECO.free.resume();
+      engine = saved || ECO.tides.create(ECO.tides.layout('grove')).engine;
+      state = engine.state;
+      if (!saved) {
+        engine.speed = 60; engine.paused = false;
+        engine.logs.push({ t:state.t, type:'seed', text:'溪谷初醒。自由观察从这里开始。' });
+      } else toast('已恢复主瓶，选择时间倍率继续');
+    } else if (startEmpty) {
       engine.logs.unshift({ t: 0, type: 'seed', day: 0, text: '一只空的生态瓶：水、砂，什么都没有。' });
     } else {
       const was = engine.paused;
@@ -156,11 +195,22 @@
     }
 
     bindUI();
+    if (sandbox) enterFree();
+    if (playTides) {
+      trial = ECO.tides.mount(next => {
+        engine = next; state = next.state;
+      }, () => {
+        trial = null;
+        enterFree();
+        updateHUD();
+        toast('已转入自由观察 · 选择下方倍率继续');
+      });
+    }
     updateHUD();
     R.draw(state, 0.016);
     document.body.dataset.booted = '1';
 
-    if (startEmpty) {
+    if (startEmpty && !playTides && !sandbox) {
       try { ECO.tutorial.start(); } catch (e) { /* 教程失败不影响主流程 */ }
     }
 
@@ -207,7 +257,7 @@
         }
       }, 120);
     }
-    if (!SHOT) setTimeout(() => toast('点左下角喇叭开启声景 · 右下角封口'), 2200);
+    if (!SHOT && !playTides && !sandbox) setTimeout(() => toast('点左下角喇叭开启声景 · 右下角封口'), 2200);
     requestAnimationFrame(loop);
   }
 
@@ -218,32 +268,49 @@
       last = t;
       if (dt > 0.1) dt = 0.1;
 
-      if (engine.speed > 0 && !engine.paused) {
-        E.tick(engine, dt);
+      if (trial) trial.tick(dt);
+      else if (!free?.draft && engine.speed > 0 && !engine.paused) {
+        const elapsed=dawnRun?Math.min(dt,(dawnRun.target-state.t-engine.acc+1e-6)/engine.speed):dt;
+        const {births,deaths}=state.stats;
+        E.tick(engine, elapsed);
         if (branch) {
           branch.engine.speed = engine.speed;
           branch.engine.state.alarmHit = null;
-          E.tick(branch.engine, dt);
+          E.tick(branch.engine, elapsed);
+        }
+        if(free) {
+          const record=text=>engine.logs.push({type:'nature',t:state.t,text});
+          if(state.stats.births>births) record(`新生命 · ${state.stats.births-births} 只幼体出生`);
+          if(state.stats.deaths>deaths) record(`居民离去 · ${state.stats.deaths-deaths} 只动物死亡`);
+          if(dawnRun && state.t>=dawnRun.target && !state.alarmHit) {
+            engine.paused=true;
+            const text=`晨间记录 · 溶氧 ${state.water.o2.toFixed(2)} mg/L，${state.animals.length} 只居民`;
+            record(text);toast(text);
+          }
+          if(engine.paused) endDawn();
+          if(engine.logs.length>400) engine.logs.splice(0,engine.logs.length-400);
         }
       }
       const vs = viewState();
       ECO.sound.update(vs, dt);
       R.draw(vs, dt);
+      free?.tick(dt);
 
       hudAcc += dt;
       if (hudAcc > 0.14) {
         hudAcc = 0;
         updateHUD();
         try { ECO.tutorial.tick(state, engine); } catch (e) { /* ignore */ }
-        if (!APP.review) { checkAlarm(); checkPulse(); }
+        if (!trial && !free?.draft && !APP.review) { checkAlarm(); checkPulse(); }
       }
 
       APP.dataAcc += dt;
       if (APP.panel === 'data' && APP.dataAcc > 0.55) { APP.dataAcc = 0; renderData(true); }
+      if (APP.panel === 'journal' && APP.dataAcc > 1) { APP.dataAcc = 0; renderJournal(); }
       if (APP.panel === 'note' && APP.dataAcc > 0.45) {
         APP.dataAcc = 0;
         const cv = document.getElementById('nbChart');
-        if (cv) drawChart(cv);
+        if (cv) { drawChart(cv); updateNote(); }
       }
       APP.floatAcc = (APP.floatAcc || 0) + dt;
       if (floatEl && floatEl.style.display === 'block' && APP.floatAcc > 0.5) {
@@ -277,11 +344,11 @@
     return '夜';
   }
 
-  function algaeOf() {
+  function algaeOf(st = viewState()) {
     let a = 0;
-    for (const k in state.flora) {
+    for (const k in st.flora) {
       const sp = SP[k];
-      if (sp && sp.sub === 'algae') a += state.flora[k];
+      if (sp && sp.sub === 'algae') a += st.flora[k];
     }
     return a;
   }
@@ -295,13 +362,13 @@
     // 昼夜节律本身自相关就高，直接算会误报。
     // 真正有意义的是"每晚最低溶氧"这条日序列：它在降，就是系统在失去缓冲。
     const byDay = new Map();
-    for (const d of engine.hist) {
+    for (const d of historyView()) {
       const k = Math.floor(d.t / 86400);
       const cur = byDay.get(k);
       if (cur == null || d.o2 < cur) byDay.set(k, d.o2);
     }
     const arr = [...byDay.values()].slice(-7);
-    if (arr.length < 4) return { score: 0.8, slope: 0, swing: 0 };
+    if (arr.length < 4) return { score: 0, pending:true, slope: 0, swing: 0 };
     const n = arr.length;
     const mx = (n - 1) / 2;
     const my = arr.reduce((a, b) => a + b, 0) / n;
@@ -332,28 +399,42 @@
 
     const vit = $('vitals');
     const res = resilience() || { score: 0.75 };
-    if (APP.lastTau) {
+    if (APP.lastTau && !APP.review && !res.pending) {
       res.score = Math.max(0.18, res.score * (1 - Math.max(0, APP.lastTau - 1.2) / 9));
     }
     const bars = [
       ['溶氧', Math.min(1, o2 / 12), o2 < 3 ? '#b4472f' : '#c9a45c'],
       ['生机', Math.min(1, st.animals.length / 12), '#7fa650'],
       ['澄澈', Math.max(0, 1 - st.water.turb / 12), st.water.turb > 6 ? '#b4472f' : '#8fd0c0'],
-      ['韧性', res.score, res.score < 0.42 ? '#b4472f' : '#c9a45c']
+      [res.pending?'待测': '韧性', res.score, res.score < 0.42 ? '#b4472f' : '#c9a45c']
     ];
     if (vit.childElementCount !== bars.length) {
       vit.innerHTML = bars.map(b =>
         `<div class="vital"><span>${b[0]}</span><div class="bar"><i></i></div></div>`).join('');
     }
     const fills = vit.querySelectorAll('.bar i');
+    vit.lastElementChild.firstElementChild.textContent=bars[3][0];
+    if(free) {
+      const hint=$('waterHint'), info=condition(st);
+      hint.textContent=info[0]+'  ·  '+st.animals.length+' 只居民';
+      hint.classList.toggle('attention',info[2]===true);
+      hint.title=info[1];
+    }
     bars.forEach((b, i) => {
       fills[i].style.width = (b[1] * 100).toFixed(0) + '%';
       fills[i].style.background = b[2];
     });
 
-    const maxT = Math.max(86400 * 7, state.t * 1.02);
-    $('tlFill').style.width = (st.t / maxT * 100) + '%';
-    $('tlHead').style.left = (st.t / maxT * 100) + '%';
+    const [begin,end]=timelineRange();
+    const progress=(st.t-begin)/(end-begin)*100+'%';
+    $('tlFill').style.width = progress;
+    $('tlHead').style.left = progress;
+    if(free) {
+      const b=document.querySelector('.spd[data-speed="0"]');
+      if($('pace').value!==String(engine.speed)) $('pace').value=String(engine.speed);
+      b.textContent=engine.paused?'继续':'暂停';
+      $('tlTrack').title=`拖动回看 · ${stamp(begin)} 至 ${stamp(state.t)}`;
+    }
 
     document.querySelectorAll('.spd').forEach(b => {
       b.classList.toggle('active', +b.dataset.speed === engine.speed && !engine.paused);
@@ -473,7 +554,9 @@
         toast('营养液已滴入');
       };
       el.querySelector('[data-act=food]').onclick = () => {
+        if (free && state.env.lid > .5) return toast('先开瓶，再投食。');
         E.apply(engine, { type: 'feed', amount: 0.5 });
+        if (free) ECO.life.feedAt(0);
         ECO.sound.drop();
         toast('投入饲料');
       };
@@ -663,6 +746,7 @@
           if (a) E.apply(engine, { type: 'remove', uid: a.uid });
         } else {
           delete state.flora[id];
+          if (state.scape) state.scape = state.scape.filter(p => p.id !== id);
         }
         renderSpeciesList(host);
         toast('捞出 ' + sp.name);
@@ -673,7 +757,17 @@
   /* ---------------- 探针 / 点击 ---------------- */
   function onCanvasPointer(e) {
     APP.pointer.x = e.clientX; APP.pointer.y = e.clientY;
-    if (APP.tool === 'probe') {
+    if (APP.review || free?.draft) return;
+    if (APP.tool === 'feed') {
+      if (state.env.lid > .5) return toast('先开瓶，再投食。');
+      const L = R.layout, p = R.toScreen(L.cx,L.waterY), scale = R.scale*R.view.cam.z;
+      const x = (e.clientX-p.x)/scale, y = (e.clientY-p.y)/scale;
+      if (Math.abs(x)>L.halfW-9 || y<0 || y>L.subY-L.waterY || e.button!==0) return;
+      E.apply(engine,{type:'feed',amount:.15});
+      engine.logs.at(-1).text='定点投食 · 0.15 mgC/L';
+      ECO.life.feedAt(x); ECO.sound.drop();
+      toast('投下一小撮 · 瓶中余粮 '+state.pools.feed.toFixed(2)+' mgC/L');
+    } else if (APP.tool === 'probe') {
       showProbe(e.clientX, e.clientY);
     } else if (APP.tool === 'drop') {
       E.apply(engine, { type: 'nutrient', n: 0.12, p: 0.015 });
@@ -746,7 +840,17 @@
     renderNotebook();
   }
 
+  function syncTools() {
+    const shut=state.env.lid>.5;
+    for(const id of ['feed','scape','tweezer','drop']) {
+      const el=document.querySelector(`[data-tool="${id}"]`);
+      if(shut&&el.classList.contains('active')) el.click();
+      el.setAttribute('aria-disabled',String(shut));
+      el.title=shut?'开瓶后使用':'';
+    }
+  }
   function sealBottle() {
+    if (APP.review || free?.draft) return;
     if (state.env.lid > 0.5) {
       E.apply(engine, { type: 'env', key: 'lid', value: 0 });
       $('sealBtn').classList.remove('sealed');
@@ -755,10 +859,12 @@
       engine.logs.push({ t: state.t, type: 'act', day: state.t / 86400, text: '打开了瓶口。' });
       toast('瓶口已打开——外面的空气进来了');
       APP.sealed = false;
+      if(free) syncTools();
       return;
     }
     state.env.lid = 1;
     APP.sealed = true;
+    if(free) syncTools();
     ECO.sound.seal();
     $('sealBtn').classList.add('sealed');
     $('sealBtn').querySelector('span').textContent = '开瓶';
@@ -896,13 +1002,30 @@
     return el;
   }
 
+  function timelineRange() {
+    if(!free) return [0,Math.max(86400*7,state.t*1.02)];
+    const begin=engine.snaps[0]?.t??state.t;
+    return [begin,Math.max(begin+60,state.t)];
+  }
+  function refreshReview() {
+    CHART.hoverT=null;
+    if(APP.panel==='note') renderNotebook();
+    if(APP.panel==='data') renderData(true);
+    if(APP.panel==='journal') renderJournal();
+    updateHUD();
+  }
   function setReview(targetT) {
+    if (free?.draft) return;
+    endDawn();
+    if (free && !APP.review) free.stopWatching();
+    if (free && !APP.review && APP.tool) document.querySelector('.tool.active')?.click();
     const snaps = engine.snaps;
     if (!snaps || !snaps.length) { toast('还没有可以回看的快照'); return; }
     let best = snaps[0];
     for (const s of snaps) {
       if (Math.abs(s.t - targetT) < Math.abs(best.t - targetT)) best = s;
     }
+    if(APP.review===best.state) return;
     if (!APP.review) APP.wasPaused = engine.paused;
     APP.review = best.state;
     engine.paused = true;
@@ -911,7 +1034,7 @@
     const h = (best.t / 3600) % 24;
     badge.querySelector('b').textContent = 'D' + d + ' ' + pad2(h) + ':' + pad2((h % 1) * 60);
     badge.classList.add('show');
-    updateHUD();
+    refreshReview();
   }
 
   function clearReview() {
@@ -920,7 +1043,7 @@
     engine.paused = APP.wasPaused;
     const badge = $('reviewBadge');
     if (badge) badge.classList.remove('show');
-    updateHUD();
+    refreshReview();
   }
 
   function bindTimeline() {
@@ -928,9 +1051,9 @@
     const scrub = e => {
       const r = tr.getBoundingClientRect();
       const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      const maxT = Math.max(86400 * 7, state.t * 1.02);
-      const target = f * maxT;
-      if (target >= state.t - 1800) { clearReview(); return; }
+      const [begin,end]=timelineRange();
+      const target = begin+f*(end-begin);
+      if (target >= state.t - (free?Math.min(1800,(end-begin)*.035):1800)) { clearReview(); return; }
       setReview(target);
     };
     tr.addEventListener('pointerdown', e => {
@@ -947,7 +1070,7 @@
   function renderData(keepScroll) {
     const body = $('nbBody');
     const sc = keepScroll ? body.scrollTop : 0;
-    const s = state;
+    const s = viewState();
     const day = Math.floor(s.t / 86400) + 1;
     const nh3 = ECO.chem.nh3Fraction(s.water.ph, s.water.temp) * s.water.nh4;
     const sat = ECO.chem.o2sat(s.water.temp, s.env.salinity);
@@ -1019,20 +1142,21 @@
 
     const sysRows =
       row('运行', '第 ' + day + ' 天 ' + pad2(hour) + ':' + pad2((hour % 1) * 60)) +
-      row('韧性', (res.score * 100).toFixed(0) + ' %', res.score < 0.42) +
-      row('恢复时间 τ', APP.lastTau ? APP.lastTau.toFixed(1) + ' h' : '未测', APP.lastTau > 3) +
-      row('时间倍率', engine.paused ? '暂停' : engine.speed + '×') +
-      row('事件数', engine.logs.length + ' 条') +
-      row('快照数', engine.snaps.length + ' 份');
+      row('韧性', res.pending?'需 4 天记录':(res.score * 100).toFixed(0) + ' %', !res.pending&&res.score < 0.42) +
+      row('恢复时间 τ', APP.review?'回看不提供':APP.lastTau ? APP.lastTau.toFixed(1) + ' h' : '未测', !APP.review&&APP.lastTau > 3) +
+      row('时间倍率', APP.review?'回看':engine.paused ? '暂停' : engine.speed + '×') +
+      row('事件数', engine.logs.filter(d=>d.t<=s.t).length + ' 条') +
+      row('快照数', engine.snaps.filter(d=>d.t<=s.t).length + ' 份');
 
     body.innerHTML =
-      `<div class="nb-day">实时数据 · 第 ${day} 天</div>` +
-      sec('环境', envRows) +
+      `<div class="nb-day">${APP.review?'回看':'实时数据'} · ${stamp(s.t)}</div>` +
+      (free?summaryHTML(s):'') +
       sec('化学', chemRows) +
+      sec('环境', envRows) +
       sec('生物量', bioRows) +
       sec('动物', animalRows) +
       sec('系统', sysRows) +
-      `<div class="data-note">拖动底部时间轴可回看任意时刻的画面；数据每 0.5 秒刷新。</div>`;
+      `<div class="data-note">拖动底部时间轴查看最近的 2 小时快照。</div>`;
     body.scrollTop = sc;
   }
 
@@ -1042,8 +1166,12 @@
       btn.addEventListener('click', () => {
         ECO.sound.click();
         if (APP.review) { toast('回放中：先点下方「回到现在」'); return; }
+        if (btn.getAttribute('aria-disabled')==='true') return toast('瓶子已密封，先开瓶再操作。');
         hideProbe();
         const tool = btn.dataset.tool;
+        if (free?.draft) return;
+        free?.stopWatching();
+        if (tool === 'scape') { free?.edit(); return; }
         const was = btn.classList.contains('active');
         document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
         APP.lens = false;
@@ -1051,6 +1179,11 @@
         if (was) { APP.tool = null; closeInstrument(); return; }
         btn.classList.add('active');
         APP.tool = tool;
+        if (tool === 'feed') {
+          closeInstrument();
+          toast(state.env.lid>.5?'先开瓶，再点水中投食。':'点水中撒一小撮饲料 · 再点投食收起');
+          return;
+        }
         if (tool === 'lens') {
           APP.lens = true;
           document.body.classList.add('lens-on');
@@ -1061,7 +1194,9 @@
 
     document.querySelectorAll('.spd').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (free?.draft) return;
         if (APP.review) clearReview();
+        endDawn();
         const v = +btn.dataset.speed;
         if (v === 0) engine.paused = !engine.paused;
         else { engine.speed = v; engine.paused = false; }
@@ -1071,13 +1206,24 @@
     });
 
     const openPanel = kind => {
+      if(free?.draft) return;
       $('notebook').classList.add('open');
       $('hud').classList.add('dim');
       APP.panel = kind;
+      if(free) {
+        free.changeMode('study');
+        document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===kind)));
+        $('nbBody').scrollTop=0;
+      }
       if (kind === 'note') renderNotebook();
+      else if(kind==='journal') renderJournal();
       else if (kind === 'model') renderModel();
       else renderData();
     };
+    const pages=document.createElement('nav');pages.className='research-pages';
+    pages.innerHTML='<button data-page="note">趋势</button><button data-page="data">数据</button><button data-page="journal">自然日记</button><button data-page="model">模型</button>';
+    pages.onclick=e=>{if(e.target.dataset.page)openPanel(e.target.dataset.page);};
+    $('nbBody').before(pages);
     $('tabNote').addEventListener('click', () => openPanel('note'));
     $('tabData').addEventListener('click', () => openPanel('data'));
     $('tabModel').addEventListener('click', () => openPanel('model'));
@@ -1085,6 +1231,7 @@
       $('notebook').classList.remove('open');
       $('hud').classList.remove('dim');
       APP.panel = null;
+      free?.changeMode('care');
     });
     bindTimeline();
 
@@ -1151,6 +1298,11 @@
     cv.addEventListener('pointerleave', () => { if (APP.tool === 'probe') hideProbe(); });
 
     window.addEventListener('keydown', e => {
+      if(e.key==='Escape'&&$('chartModal')?.classList.contains('show')) { $('chartModal').classList.remove('show');e.stopImmediatePropagation();return; }
+      if (trial || free?.draft || e.target.matches?.('input,textarea,select')) return;
+      if(APP.review && (e.code==='Space'||/^[1-6]$/.test(e.key))) {e.preventDefault();clearReview();return;}
+      if (free && e.code === 'Space' && e.target.closest?.('button')) return;
+      if (e.code==='Space'||/^[1-6]$/.test(e.key)) endDawn();
       if (e.key === 'Escape') hideProbe();
       if (e.code === 'Space') { e.preventDefault(); engine.paused = !engine.paused; }
       if (e.key >= '1' && e.key <= '6') {
@@ -1173,16 +1325,75 @@
   }
 
   /* ---------------- 笔记 ---------------- */
+  function stamp(t) {
+    return `第 ${Math.floor(t/86400)+1} 天 ${pad2(t/3600%24)}:${pad2(t/60%60)}`;
+  }
+  function reading(st) {
+    const w=st.water;
+    return {t:st.t,o2:w.o2,temp:w.temp,ph:w.ph,turb:w.turb,algae:algaeOf(st),animals:st.animals.length,
+      nh3:ECO.chem.nh3Fraction(w.ph,w.temp)*w.nh4};
+  }
+  function historyView() {
+    if(!APP.review) return engine.hist;
+    const past=engine.hist.filter(d=>d.t<APP.review.t);
+    past.push(reading(APP.review));
+    return past;
+  }
+  function condition(st) {
+    const r=reading(st);
+    if(r.o2<3) return ['溶氧告警','氧气不足。先暂停投食，检查瓶口与光照。',true];
+    if(r.nh3>.05) return ['游离氨告警','游离氨已超过 50 µg/L，先停止投食，观察水质。',true];
+    if(r.ph<6.4||r.ph>8.6) return ['酸碱偏离','pH 超出 6.4 至 8.6 的参考范围，留意昼夜变化。',true];
+    if(r.o2<5) return ['氧气偏低','溶氧不足 5 mg/L，留意下次天亮前的低点。',true];
+    if(r.temp<18||r.temp>29) return ['水温偏离','检查室温和恒温设置。',true];
+    if(r.turb>7) return ['水色渐浑','查看藻量和残饵的变化，先别继续加料。',true];
+    return ['水质平稳','当前溶氧、游离氨、pH 与水温均在参考范围。'];
+  }
+  function summaryHTML(st) {
+    const [title,tip,warn]=condition(st), r=reading(st), hist=historyView();
+    const prev=hist.findLast(d=>d.t<=r.t-3600);
+    const delta=prev&&r.t-prev.t<4500?r.o2-prev.o2:null;
+    return `<div class="nb-summary ${warn?'warn':''}"><strong>${title}</strong>
+      <span>${delta===null?'等待一小时记录':`溶氧较一小时前 ${delta>=0?'+':''}${delta.toFixed(2)} mg/L`}</span><p>${tip}</p></div>`;
+  }
+  function logLines(logs) {
+    return logs.map(l=>`<div class="nb-item"><span class="nb-t">${stamp(l.t)}</span> ${String(l.text).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('');
+  }
+  function renderJournal() {
+    const st=viewState(), body=$('nbBody'), top=body.scrollTop;
+    const days=new Map();
+    for(const d of historyView()) {
+      const day=Math.floor(d.t/86400);
+      const row=days.get(day)||{low:d,high:d};
+      if(d.o2<row.low.o2)row.low=d;
+      if(d.o2>row.high.o2)row.high=d;
+      days.set(day,row);
+    }
+    const species=new Set(st.animals.map(a=>a.sp)).size;
+    const goals=[['三种共居',species>=3,`${species} 种居民`],['新生命',st.stats.births>0,`出生 ${st.stats.births} 只`],['一昼夜的呼吸', [...days.values()].some(r=>r.high.o2-r.low.o2>=2),'单日溶氧振幅达 2 mg/L']];
+    const logs=engine.logs.filter(l=>l.t<=st.t).slice(-60).reverse();
+    body.innerHTML=`<div class="nb-day">${APP.review?'回看 · ':''}${stamp(st.t)}</div>
+      <h3>观察目标</h3>${goals.map(([title,yes,desc])=>`<div class="nb-goal ${yes?'met':''}"><b>${title}</b><span>${desc}</span><strong>${yes?'已达成':'观察中'}</strong></div>`).join('')}
+      <h3>水下纪年</h3><p>累计出生 ${st.stats.births} 只，死亡 ${st.stats.deaths} 只。下方按保留的采样记录汇总。</p>
+      ${[...days.entries()].reverse().slice(0,7).map(([day,row])=>`<section class="nb-entry"><h4>第 ${day+1} 天</h4><p>溶氧 ${row.low.o2.toFixed(2)} 至 ${row.high.o2.toFixed(2)} mg/L，低点在 ${stamp(row.low.t).slice(-5)}。</p>${logLines(logs.filter(l=>Math.floor(l.t/86400)===day))}</section>`).join('')}`;
+    body.scrollTop=top;
+  }
+  function updateNote() {
+    const st=viewState();
+    if(!$('noteTop')) return;
+    $('noteTop').textContent=`${APP.review?'回看 · ':''}${stamp(st.t)}　${st.env.lid>.5?'密封':'敞口'}`;
+    if(free) $('noteSummary').innerHTML=summaryHTML(st);
+    const counts={};
+    for(const a of st.animals) counts[a.sp]=(counts[a.sp]||0)+1;
+    $('noteAnimals').textContent=Object.keys(counts).map(k=>`${SP[k].name} ${counts[k]}`).join('　')||'暂无动物';
+    $('noteChem').textContent=`藻 ${algaeOf(st).toFixed(2)} mgC/L　浊度 ${st.water.turb.toFixed(1)}　硝酸盐 ${st.water.no3.toFixed(2)} mg/L　氨氮 ${st.water.nh4.toFixed(3)} mg/L`;
+    $('noteLog').innerHTML=logLines(engine.logs.filter(l=>l.t<=st.t).slice(-12).reverse());
+    const point=reading(st);
+    for(const series of CHART_SERIES) document.querySelectorAll(`[data-series="${series.id}"] b`).forEach(b=>b.textContent=chartValue(series,point));
+  }
   function renderNotebook() {
-    const body = $('nbBody');
-    const day = Math.floor(state.t / 86400) + 1;
-    const counts = {};
-    for (const a of state.animals) counts[a.sp] = (counts[a.sp] || 0) + 1;
-    const names = Object.keys(counts).map(k => `${SP[k].name} ${counts[k]}`).join('　');
-    const logs = engine.logs.slice(-12).reverse();
-
-    body.innerHTML = `
-      <div class="nb-day">第 ${day} 天　${state.env.lid > .5 ? '密封' : '敞口'}</div>
+    const body=$('nbBody');
+    body.innerHTML=`<div class="nb-day" id="noteTop"></div><div id="noteSummary"></div>
       <div class="chart-bar">
         <span class="chart-title">多指标趋势</span>
         <button data-chart="zoomout" title="缩小时间范围">−</button>
@@ -1193,24 +1404,15 @@
       </div>
       <canvas class="nb-chart" id="nbChart"></canvas>
       <div class="chart-legend" id="nbLegend"></div>
-      <div class="chart-hint">滚轮缩放 · 拖动平移 · 双击复位 · 点图例切换指标</div>
-      <p>${names || '瓶中没有活体。'}</p>
-      <p style="opacity:.72">藻 ${algaeOf().toFixed(2)} mgC/L　浊度 ${state.water.turb.toFixed(1)}　
-      硝酸盐 ${state.water.no3.toFixed(2)} mg/L　氨氮 ${state.water.nh4.toFixed(3)} mg/L</p>
-      <div style="display:flex;gap:8px;margin:14px 0 6px">
-        <button class="ink-btn" id="pinBtn" style="flex:1">钉住此刻 · 分叉对照<small>${branch ? '已有一支平行瓶（D' + Math.floor(branch.at / 86400) + '）' : '把现在复制成另一条历史，并排跑'}</small></button>
-        ${branch ? '<button class="ink-btn" id="dropBtn" style="width:74px">收拢</button>' : ''}
-      </div>
-      <hr style="border:none;border-top:1px solid rgba(60,45,25,.18);margin:14px 0">
-      ${logs.map(l => `<div class="nb-item"><span class="nb-t">D${(l.day || 0).toFixed(0)}</span>　${l.text}</div>`).join('')}
-    `;
-    const pb = $('pinBtn');
-    if (pb) pb.onclick = pinBranch;
-    const db = $('dropBtn');
-    if (db) db.onclick = dropBranch;
-    bindChartCanvas($('nbChart'));
-    drawChart($('nbChart'));
-    renderChartLegend($('nbLegend'));
+      <div class="chart-hint">点图例开关曲线 · 灰底为夜间（18–6 时） · 虚线为警戒值<br>溶氧低于 3 mg/L，游离氨高于 50 µg/L。辅助曲线单独缩放，只比较走势。</div>
+      <p id="noteAnimals"></p><p id="noteChem"></p>
+      <div style="display:flex;gap:8px;margin:14px 0" ${APP.review?'hidden':''}>
+        ${APP.review?'回到现在后可建立分叉。':`<button class="ink-btn" id="pinBtn" style="flex:1">钉住此刻 · 分叉对照<small>${branch?'对照瓶溶氧见棕红虚线':'把现在复制成另一条历史，并排跑'}</small></button>
+        ${branch?'<button class="ink-btn" id="dropBtn">收拢</button>':''}`}
+      </div><div id="noteLog"></div>`;
+    if($('pinBtn')) $('pinBtn').onclick=pinBranch;
+    if($('dropBtn')) $('dropBtn').onclick=dropBranch;
+    bindChartCanvas($('nbChart')); drawChart($('nbChart')); renderChartLegend($('nbLegend')); updateNote();
   }
 
   function renderModel() {
@@ -1299,14 +1501,15 @@
   };
 
   function chartView() {
-    const hist = engine.hist;
+    const hist = historyView();
     if (!hist || hist.length < 2) return null;
     const f0 = hist[0].t, f1 = hist[hist.length - 1].t;
-    const full = Math.max(1, f1 - f0);
+    const full = f1-f0;
+    if(full<=0) return null;
     // 默认只显示最近 3 天：历史很长时整段塞进小图会把线压瘪
     let span = Math.min(full, 3 * 86400), end = f1;
     if (CHART.zoom) {
-      span = Math.max(1800, Math.min(full, CHART.zoom.span));
+      span = Math.min(full,Math.max(1800,CHART.zoom.span));
       end = Math.min(f1, Math.max(f0 + span, CHART.zoom.end));
     }
     return { t0: end - span, t1: end, f0, f1 };
@@ -1329,14 +1532,31 @@
     c.clearRect(0, 0, w, h);
 
     const view = chartView();
-    if (!view) return;
+    if (!view) {
+      c.fillStyle='#665336';c.font='13px sans-serif';c.textAlign='center';
+      c.fillText('等待下一次采样 · 每 10 模拟分钟记录一次',w/2,h/2,w-15);return;
+    }
+    const hist=historyView(), pts=hist.filter(d=>d.t>=view.t0 && d.t<=view.t1);
+    const bh=branch && CHART.visible.o2 ? branch.engine.hist.filter(d=>d.t>=view.t0&&d.t<=view.t1) : null;
+    const oxygenMax=Math.ceil(Math.max(12,...pts.map(d=>d.o2),...(bh||[]).map(d=>d.o2))/4)*4;
+    const ammoniaMax=Math.ceil(Math.max(150,...pts.map(d=>d.nh3*1000))/50)*50;
     const padL = 40, padR = 46, padT = 22, padB = 28;
     const pw = Math.max(10, w - padL - padR);
     const ph = Math.max(10, h - padT - padB);
     const X = t => padL + (t - view.t0) / (view.t1 - view.t0) * pw;
 
-    c.font = '9px Georgia, serif';
+    c.font = '11px Georgia, serif';
     c.textBaseline = 'middle';
+    c.fillStyle='rgba(55,78,101,.085)';
+    for(let start=Math.floor(view.t0/86400)*86400-21600;start<view.t1;start+=86400) {
+      const a=Math.max(start,view.t0), b=Math.min(start+43200,view.t1);
+      if(b>a)c.fillRect(X(a),padT,X(b)-X(a),ph);
+    }
+    for(const [visible,threshold,color] of [[CHART.visible.o2,3/oxygenMax,'#287567'],[CHART.visible.nh3,50/ammoniaMax,'#b46235']]) {
+      if(!visible) continue;
+      const y=padT+ph*(1-threshold);
+      c.strokeStyle=color;c.setLineDash([2,4]);c.beginPath();c.moveTo(padL,y);c.lineTo(padL+pw,y);c.stroke();c.setLineDash([]);
+    }
 
     c.textAlign = 'right';
     for (let i = 0; i <= 4; i++) {
@@ -1344,13 +1564,13 @@
       c.strokeStyle = i === 4 ? 'rgba(80,60,35,.26)' : 'rgba(80,60,35,.11)';
       c.beginPath(); c.moveTo(padL, y); c.lineTo(padL + pw, y); c.stroke();
       c.fillStyle = 'rgba(80,60,35,.62)';
-      c.fillText(String(12 - i * 3), padL - 5, y);
+      c.fillText(String(oxygenMax*(1-i/4)), padL - 5, y);
     }
     c.textAlign = 'left';
     for (let i = 0; i <= 4; i++) {
       const y = padT + ph * i / 4;
       c.fillStyle = 'rgba(150,90,50,.66)';
-      c.fillText(String(Math.round(150 - i * 37.5)), padL + pw + 5, y);
+      c.fillText(String(ammoniaMax*(1-i/4)), padL + pw + 5, y);
     }
     c.textAlign = 'left';
     c.fillStyle = 'rgba(63,107,92,.95)';
@@ -1363,9 +1583,8 @@
     c.fillStyle = 'rgba(80,60,35,.62)';
     for (let i = 0; i <= 4; i++) {
       const t = view.t0 + (view.t1 - view.t0) * i / 4;
-      const d = Math.floor(t / 86400) + 1;
-      const hh = Math.floor((t / 3600) % 24);
-      c.fillText('D' + d + ' ' + String(hh).padStart(2, '0') + 'h', X(t), padT + ph + 13);
+      if(pw<220 && i%2) continue;
+      c.fillText((view.t1-view.t0>=86400?'D'+(Math.floor(t/86400)+1)+' ':'')+stamp(t).slice(-5), X(t), padT + ph + 13);
     }
 
     const clipPlot = () => {
@@ -1378,13 +1597,12 @@
     c.lineJoin = 'round';
     for (const s of CHART_SERIES) {
       if (!CHART.visible[s.id]) continue;
-      const pts = engine.hist.filter(d => d.t >= view.t0 && d.t <= view.t1);
       if (pts.length < 2) continue;
-      let lo = s.min, hi = s.max;
+      let lo = s.min, hi = s.id==='o2'?oxygenMax:ammoniaMax;
       if (s.axis === 'aux') {
         // 用整段历史定标：这样平移/缩放时纵向比例不变，曲线不会上下跳
         lo = Infinity; hi = -Infinity;
-        for (const d of engine.hist) {
+        for (const d of hist) {
           const v = s.get(d);
           if (v < lo) lo = v;
           if (v > hi) hi = v;
@@ -1415,14 +1633,13 @@
       c.restore();
     }
 
-    const bh = branch ? branch.engine.hist : null;
     if (bh && bh.length) {
       clipPlot();
       c.beginPath();
       let started = false;
       for (const d of bh) {
         if (d.t < view.t0 || d.t > view.t1) continue;
-        const x = X(d.t), y = padT + ph - Math.min(12, Math.max(0, d.o2)) / 12 * ph;
+        const x = X(d.t), y = padT + ph - Math.max(0,d.o2)/oxygenMax * ph;
         if (started) c.lineTo(x, y); else c.moveTo(x, y);
         started = true;
       }
@@ -1434,10 +1651,10 @@
       c.restore();
     }
 
-    if (CHART.hoverT != null && CHART.hoverT >= view.t0 && CHART.hoverT <= view.t1 && engine.hist.length) {
-      let best = engine.hist[0];
+    if (CHART.hoverT != null && CHART.hoverT >= view.t0 && CHART.hoverT <= view.t1 && pts.length) {
+      let best = pts[0];
       let bd = Infinity;
-      for (const d of engine.hist) {
+      for (const d of pts) {
         const dd = Math.abs(d.t - CHART.hoverT);
         if (dd < bd) { bd = dd; best = d; }
       }
@@ -1458,6 +1675,7 @@
       const bw = 138, bh2 = 12 + rows.length * 13;
       let bx = hx + 10;
       if (bx + bw > padL + pw) bx = hx - bw - 10;
+      bx=Math.max(1,Math.min(w-bw-1,bx));
       const by = padT + 4;
       c.fillStyle = 'rgba(248,242,228,.96)';
       c.strokeStyle = 'rgba(120,98,62,.42)';
@@ -1466,7 +1684,7 @@
       if (c.roundRect) c.roundRect(bx, by, bw, bh2, 3); else c.rect(bx, by, bw, bh2);
       c.fill();
       c.stroke();
-      c.font = '9px Georgia, serif';
+      c.font = '11px Georgia, serif';
       rows.forEach((row, i) => {
         c.textAlign = 'left';
         c.fillStyle = i === 0 ? 'rgba(60,45,25,.72)' : 'rgba(60,45,25,.88)';
@@ -1483,8 +1701,7 @@
   function renderChartLegend(host) {
     const el = host || document.getElementById('nbLegend');
     if (!el) return;
-    const hist = engine.hist;
-    const last = hist && hist.length ? hist[hist.length - 1] : null;
+    const last = reading(viewState());
     el.innerHTML = CHART_SERIES.map(s => {
       const on = CHART.visible[s.id];
       const v = last ? chartValue(s, last) : '—';
@@ -1495,7 +1712,7 @@
     el.querySelectorAll('.lg').forEach(b => {
       b.addEventListener('click', () => {
         CHART.visible[b.dataset.series] = !CHART.visible[b.dataset.series];
-        renderChartLegend(host);
+        renderChartLegend($('nbLegend'));
         const mc = document.getElementById('chartModalCanvas');
         if (mc) { drawChart(mc); renderChartLegend(document.getElementById('chartModalLegend')); }
         drawChart(document.getElementById('nbChart'));
@@ -1506,13 +1723,14 @@
   function bindChartCanvas(cv) {
     if (!cv || cv._cb) return;
     cv._cb = true;
+    const fraction=(e,r)=>Math.max(0,Math.min(1,(e.clientX-r.left-40)/Math.max(1,r.width-86)));
 
     cv.addEventListener('wheel', e => {
       const view = chartView();
       if (!view) return;
       e.preventDefault();
       const r = cv.getBoundingClientRect();
-      const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const f = fraction(e,r);
       const at = view.t0 + (view.t1 - view.t0) * f;
       const span = view.t1 - view.t0;
       const factor = e.deltaY > 0 ? 1.4 : 1 / 1.4;
@@ -1527,6 +1745,7 @@
       const view = chartView();
       if (!view) return;
       CHART.drag = { x: e.clientX, end: view.t1, span: view.t1 - view.t0 };
+      CHART.hoverT=view.t0+fraction(e,cv.getBoundingClientRect())*(view.t1-view.t0);drawChart(cv);
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
     cv.addEventListener('pointermove', e => {
@@ -1535,11 +1754,11 @@
       const r = cv.getBoundingClientRect();
       if (CHART.drag) {
         const dx = e.clientX - CHART.drag.x;
-        const per = CHART.drag.span / Math.max(1, r.width);
+        const per = CHART.drag.span / Math.max(1, r.width-86);
         const end = Math.min(view.f1, Math.max(view.f0 + CHART.drag.span, CHART.drag.end - dx * per));
         CHART.zoom = { span: CHART.drag.span, end };
       } else {
-        const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        const f = fraction(e,r);
         CHART.hoverT = view.t0 + (view.t1 - view.t0) * f;
       }
       drawChart(cv);
