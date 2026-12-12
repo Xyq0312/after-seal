@@ -7,7 +7,7 @@
 
 ## 快速开始
 
-**双击 `dist/密封之后.html`** —— 单文件（约 1.1 MB），无需联网或安装环境。
+**双击 `dist/密封之后.html`** —— 单文件（约 1.2 MB），无需联网或安装环境。
 每次打开或刷新都会播放约 10 秒的《星潮》，点击或按任意键跳过。主菜单可以重看序幕。
 
 开发版：直接用浏览器打开 `index.html`（需要同级 `src/` 目录）。
@@ -131,12 +131,14 @@ src/assets/           星空、雨窗等素材（构建时内联为 data URI）
 src/ui/intro.js       星潮开场与开始菜单
 src/ui/tides.js       布景、挑战规则与每日结算
 src/ui/free.js        自由模式、居民手记、场景编辑、镜头与本地保存
+src/ui/instruments.js 器械面板（台灯/水温/投食/探针/滴管/镊子/放大镜/环境）
+src/ui/report.js      结算与尸检报告
 src/ui/intro.css      开场与开始界面样式
 src/ui/style.css      视觉
 src/app.js            交互与 HUD
 test/sim.test.js      六组生态现象验证
-tools/cdp.js          真实浏览器交互测试（71 项断言）
-tools/intro-shot.js   抓开场冻结帧（视觉校准）
+tools/cdp.js          真实浏览器交互测试（72 项断言）
+tools/intro-shot.js   开场冻结帧 + 打包版自检（--check/--free/--tools/--charts/--camera/--report/--restart）
 tools/prep-figure.py  AI 剪影抠底/裁边/压缩
 build.js              打包单文件
 dist/                 交付物
@@ -146,7 +148,7 @@ dist/                 交付物
 
 ```bash
 node test/sim.test.js    # 生态内核：6 组现象 + 质量守恒
-node tools/cdp.js        # 真实浏览器：71 项交互断言
+node tools/cdp.js        # 真实浏览器：72 项交互断言
 node build.js            # 单文件打包
 node test/tides.test.js  # 三夜守瓶规则及不同照明方案
 node test/report.test.js # 死亡快照、应激归因和历史隔离
@@ -172,7 +174,7 @@ node tools/intro-shot.js --camera # 测试四种视口的按钮、拖动锚点�
 - 定步长 60 秒，固定种子，倍率只改变每帧步数，不改变步长——所以 1× 和 21600× 得到同一条历史；
 - 质量守恒是结构性的：呼吸排出的氮按 C:N 归还水体，死亡个体转入底泥，细菌生长按产率扣除底物；
 - 全部物种、参数、方程集中在 `src/core/params.js` 与模型页中，可查、可核对；
-- 单文件交付：CSS、11 个脚本、5 张剪影全部内联，`file://` 双击可用，无网络请求；
+- 单文件交付：6 个 CSS、15 个脚本、2 张背景素材全部内联，`file://` 双击可用，无网络请求；
 - 开场采用"光烘进各自镜头再做交叉溶解"的结构，镜头切换时不会出现跳光；
 - 相机是 look-at 语义（看向哪、哪就在画面中心），默认 `z=1` 时与旧版逐像素一致。
 
